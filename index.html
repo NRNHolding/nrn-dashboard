@@ -628,13 +628,14 @@ table thead th{cursor:pointer;user-select:none}.sort-ind{opacity:.55;font-size:.
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyxK1M5xtaXSUO2_J5wbVPsc5QYsEIuIxrFCpFttce-KvSuTV7rkb9NSRxye5cIS2QX/exec';
 const MONTHS = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 
+// Hanya dua tab yang ditampilkan. Keputusan budget sekarang ada di ringkas
+// Agenda Overview, jadi tab Finance tidak lagi dibutuhkan untuk itu; Laporan
+// tetap menarik data finance, marketing dan inquiry sendiri lewat load().
+// renderFinance/renderInquiry/renderMarketing/renderAgency sengaja dibiarkan
+// utuh — tinggal tambah barisnya di sini kalau mau dimunculkan lagi.
 const TABS = [
-  { id:'agenda',    label:'📌 Agenda Overview',      type:'agenda' },
-  { id:'inquiry',   label:'📋 Sales Report',         type:'inquiry' },
-  { id:'finance',   label:'💰 Agenda (Finance)',     type:'finance' },
-  { id:'marketing', label:'📊 Marketing (Socmed KPI)', type:'marketing' },
-  { id:'agency',    label:'🏢 Agency',               type:'agency' },
-  { id:'laporan',   label:'📄 Laporan',              type:'laporan' },
+  { id:'agenda',    label:'📌 Agenda Overview', type:'agenda' },
+  { id:'laporan',   label:'📄 Laporan',         type:'laporan' },
 ];
 const BR = ['Revolt Industry','Radja Leather','Rove Gifts','Winddam ID'];
 
@@ -700,14 +701,28 @@ const PW = () => '&password=' + encodeURIComponent(BOD_PW);
 // sudah termuat — agendaData ikut terisi sejak login, jadi angkanya sudah ada
 // sebelum tab Agenda (Finance) pernah dibuka.
 function usulanPending(){
-  const src=((finData&&finData.budgetOverrides)||(agendaData&&agendaData.usulan)||[]);
-  return src.filter(o=>String(o.status||'').toLowerCase()==='pending');
+  // Dua sumber: finData.budgetOverrides (terisi begitu Laporan dimuat) dan
+  // agendaData.usulan. Dulu yang pertama dipilih dengan ||, tapi array kosong
+  // itu truthy — jadi sekali Laporan dibuka dan budgetOverrides-nya kosong,
+  // usulan dari agendaData tertutup dan layar bilang "tidak ada yang menunggu"
+  // padahal ada. Untuk layar persetujuan itu bohong yang paling mahal.
+  // Sekarang digabung, dobelnya dibuang pakai brand+card+tahun.
+  const a=(finData&&finData.budgetOverrides)||[];
+  const b=(agendaData&&agendaData.usulan)||[];
+  const keluar=[], lihat={};
+  a.concat(b).forEach(o=>{
+    if(!o || String(o.status||'').toLowerCase()!=='pending') return;
+    const k=[o.brand,o.card,o.year].join('\u0000');
+    if(lihat[k]) return;
+    lihat[k]=1; keluar.push(o);
+  });
+  return keluar;
 }
 function renderTabs(){
   const n=usulanPending().length;
   $('#tabs').innerHTML = TABS.map(t =>
     `<button class="tab ${t.id===active?'on':''}" data-tab="${t.id}">${t.label}${
-      (t.id==='finance'&&n)?`<span class="tabbadge">${n}</span>`:''}</button>`).join('');
+      (t.id==='agenda'&&n)?`<span class="tabbadge">${n}</span>`:''}</button>`).join('');
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { active = b.dataset.tab; load(); });
 }
 
@@ -770,7 +785,7 @@ async function load(force){
 function tampilkanNotifBOD(){
   const lama=$('#notifBOD'); if(lama) lama.remove();
   const p=usulanPending();
-  if(!p.length || active==='finance') return;
+  if(!p.length || active==='agenda') return;
   const per={}; p.forEach(o=>{ per[o.brand]=(per[o.brand]||0)+1; });
   const rinci=Object.keys(per).map(b=>b+' ('+per[b]+')').join(' · ');
   const el=document.createElement('div');
@@ -779,7 +794,13 @@ function tampilkanNotifBOD(){
     +'<small>'+bpEsc(rinci)+'</small></div>'
     +'<button class="tab on" id="notifBODGo">Lihat →</button>';
   $('#content').parentNode.insertBefore(el, $('#content'));
-  $('#notifBODGo').onclick=()=>{ active='finance'; load(); };
+  $('#notifBODGo').onclick=()=>{
+    active='agenda';
+    Promise.resolve(load()).then(()=>{
+      const t=document.querySelector('#dbBox .dkep');
+      if(t) t.scrollIntoView({block:'center'});
+    });
+  };
 }
 
 /* ===== AGENDA (rich) ===== */
@@ -885,7 +906,7 @@ function dbKpiHtml(){
       +'</div>'+spark+'</div></div>';
 }
 /* Meja keputusan: usulan budget yang menunggu. Tombolnya memakai
-   budgetDecision yang sama dengan tab Finance, jadi satu jalur saja. */
+   budgetDecision yang sama dengan Finance dulu, jadi satu jalur saja. */
 function dbKeputusanHtml(){
   const p=usulanPending();
   if(!p.length) return '<div class="dktu"><div class="dkosong"><b>Tidak ada yang menunggu</b>'
@@ -1104,7 +1125,7 @@ function dbRingkasHtml(){
 }
 function dbWire(){
   const b=document.getElementById('dbBox'); if(!b) return;
-  // Setujui / Tolak memakai jalur yang sama dengan tab Finance.
+  // Setujui / Tolak memakai budgetDecision, jalur yang sama seperti dulu.
   b.querySelectorAll('[data-dsetuju],[data-dtolak]').forEach(x=>x.onclick=()=>{
     b.querySelectorAll('.dbtn').forEach(y=>y.disabled=true);
     budgetDecision(x.dataset.b, x.dataset.c, x.dataset.y,
@@ -1470,9 +1491,10 @@ const BP_AG=['Tenshi Studio','Akronim','Holding'];
 // Usulan budget dari brand yang belum diputus. BOD memutuskannya di tab
 // Anggaran; di sini cuma ditandai supaya kelihatan saat membereskan agenda.
 function bpUsulOf(brand,card){
-  const rows=(agendaData&&agendaData.usulan)||[];
-  return rows.find(x=>String(x.brand)===String(brand)&&String(x.card)===String(card)
-    &&String(x.status||'').toLowerCase()==='pending')||null;
+  // Ikut daftar gabungan yang sama dengan usulanPending, supaya hitungan di
+  // lencana dan isi meja keputusan tidak bisa berbeda.
+  return usulanPending().find(x=>String(x.brand)===String(brand)
+    &&String(x.card)===String(card))||null;
 }
 function bpTungguHtml(c){
   const u=bpUsulOf(c.brand,c.id);
@@ -3204,10 +3226,10 @@ async function budgetDecision(brand, card, year, decision){
     try{ const a=await (await fetch(APPS_SCRIPT_URL+'?action=getAgendaHub'+PW())).json();
          if(a.success){ agendaData=hubSiapkanBOD(a); bpData=null; bpSig=null; } }catch(_){}
     renderTabs(); tampilkanNotifBOD();
-    // Dipanggil dari tab Finance maupun dari ringkas BOD — gambar ulang yang
-    // sedang dilihat, bukan selalu Finance.
+    // Tombolnya cuma ada di ringkas Agenda Overview, dan tab Finance sudah
+    // tidak ditampilkan — jadi yang digambar ulang selalu agenda.
     const tabKini=TABS.find(t=>t.id===active);
-    if(tabKini && tabKini.type==='agenda') renderAgenda(); else renderFinance();
+    if(tabKini && tabKini.type==='agenda') renderAgenda();
     alert(decision==='approve'
       ? '✅ Budget "'+nama+'" ('+brand+') di-approve — langsung dipakai di laporan.'
       : '✗ Usulan budget "'+nama+'" ('+brand+') ditolak.');
