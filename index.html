@@ -2665,6 +2665,12 @@ function buildInsight(D){
       put(so.storyER>=INS.erGood?S:W,'Sosmed',`Story ER ${so.storyER.toFixed(2)}%${so.storyER<INS.erGood?` — di bawah target ${INS.erGood}%`:' — story cukup diminati'}.`);
   }
 
+  /* ═══ SALES PIPELINE ═══
+     Rove Gifts & Radja Leather mencatat inquiry di app Sales Pipeline, bukan di
+     daftar inquiry hub. Untuk brand itu bagian Inquiry diganti angka ringkas dari
+     app tsb (D.sales); daftar inquiry hub tidak dinilai sama sekali. */
+  if(D.pakaiSales){ insSales(D, put, S, W, A); return { sudah:S, perhatian:W, aksi:A }; }
+
   /* ═══ INQUIRY ═══ */
   const mo = D.inqMonth, pipe = D.inqPipeline;
   const dealMo = D.inqDealMo, cancelMo = D.inqCancelMo;
@@ -2724,6 +2730,56 @@ function buildInsight(D){
   }
 
   return { sudah:S, perhatian:W, aksi:A };
+}
+
+// Analisa inquiry untuk brand yang memakai Sales Pipeline. D.sales = satu brand dari
+// getSalesPipeline (null/ok:false kalau gagal dimuat → dinilai "belum bisa", bukan nol).
+// "Deal" = inquiry yang masuk bulan itu dan sekarang sudah sampai tahap D.sales.dealDari
+// (Rove: DP, Radja: PO) atau sesudahnya — sepadan dengan status Deal di inquiry lama.
+// Blok identik di nrn-dashboard & nrn-inquiry-form — ubah di dua-duanya.
+function insSales(D, put, S, W, A){
+  const b = D.sales, m = insEsc(D.month);
+  if(!b || !b.ok){
+    put(W,'Sales',`Ringkasan Sales Pipeline belum bisa dimuat${b&&b.error?' ('+insEsc(b.error)+')':''} — inquiry &amp; pipeline bulan ini tidak dinilai.`);
+    return;
+  }
+  const B = b.bulan||{}, dl = insEsc(b.dealDari||'Deal');
+  if(!B.masuk && !b.berjalan){
+    put(A,'Sales',`Tidak ada inquiry masuk di ${m} dan tidak ada order berjalan di Sales Pipeline — tidak ada yang bisa di-follow up.`);
+    return;
+  }
+  if(B.masuk){
+    const conv = insPct(B.deal, B.masuk);
+    if(conv >= INS.convGood)     put(S,'Sales',`${B.masuk} inquiry masuk ${m}, ${B.deal} sudah sampai ${dl} (${insR(conv)}%) senilai ${fmtRp(B.nilaiDeal)} — konversi di atas target ${INS.convGood}%.`);
+    else if(conv < INS.convLow)  put(A,'Sales',`${B.masuk} inquiry masuk ${m} tapi <b>baru ${B.deal} yang sampai ${dl} (${insR(conv)}%)</b> — mayoritas belum closing. Cek kualitas lead &amp; cara follow up.`);
+    else                         put(W,'Sales',`${B.masuk} inquiry masuk ${m}, ${B.deal} sudah sampai ${dl} (${insR(conv)}%) senilai ${fmtRp(B.nilaiDeal)} — masih di bawah target ${INS.convGood}%.`);
+  } else {
+    put(W,'Sales',`Tidak ada inquiry baru masuk di ${m} — pipeline tidak bertambah bulan ini.`);
+  }
+  if(b.berjalan){
+    put(S,'Sales',`${b.berjalan} order masih berjalan senilai ${fmtRp(b.nilaiBerjalan)} — ini yang perlu dikejar.`);
+    if(b.macet){
+      const t=(b.perTahap||[]).filter(x=>x.macet).map(x=>`${insEsc(x.tahap)} (${x.macet})`).join(' · ');
+      put(A,'Sales',`<b>${b.macet} order macet</b> melewati batas hari tahapnya: ${t}. Buka Sales Pipeline › Perlu tindakan untuk melihat ordernya.`);
+    } else {
+      put(S,'Sales',`Tidak ada order yang macet — semua masih bergerak dalam batas hari tahapnya.`);
+    }
+  } else if(B.masuk){
+    put(W,'Sales',`Tidak ada order yang berjalan — tidak ada potensi closing tersisa.`);
+  }
+  if(B.selesai) put(S,'Sales',`${B.selesai} order selesai di ${m} senilai ${fmtRp(B.nilaiSelesai)}.`);
+  // Jadwal kontak = posisi hari ini; hanya relevan untuk laporan bulan berjalan.
+  if(b.hubungiHariIni && String(b.today||'').slice(0,7)===B.bulan)
+    put(W,'Sales',`${b.hubungiHariIni} klien dijadwalkan dihubungi sampai hari ini — cek tab Perlu tindakan di Sales Pipeline.`);
+  if(B.batalKohort){
+    const cr = insPct(B.batalKohort, Math.max(B.masuk,1));
+    const top = (B.alasanBatal||[]).slice().sort((x,y)=>y.jumlah-x.jumlah).slice(0,3)
+                  .map(x=>`${insEsc(x.alasan)}${x.jumlah>1?` (${x.jumlah}×)`:''}`).join(' · ');
+    if(B.masuk && cr > INS.cancelHigh)
+      put(W,'Sales',`<b>${B.batalKohort} dari ${B.masuk} inquiry ${m} batal (${insR(cr)}%)</b>. Alasan terbanyak: ${top}. Kalau alasannya berulang, itu masalah yang bisa diperbaiki.`);
+    else
+      put(W,'Sales',`${B.batalKohort} inquiry ${m} batal. Alasan: ${top}.`);
+  }
 }
 
 // Renderer generik kotak insight — dipakai insight per-brand & lintas brand (dashboard).
@@ -3492,8 +3548,14 @@ const XB = { gapConv:15, gapER:1.5, konsentrasi:60, systemic:0.6 };
 // Metrik ringkas per brand untuk dibandingkan
 function xbMetrics(D){
   const agT=D.ag.length;
-  const tot=D.inqMonth.length;                 // inquiry MASUK bulan laporan
-  const pipe=D.inqPipeline;                    // pipeline berjalan (semua bulan)
+  // Rove/Radja: angka dari Sales Pipeline. Ringkasan gagal dimuat → konversi null (tidak dinilai), bukan nol palsu.
+  const sl = D.pakaiSales ? ((D.sales&&D.sales.ok)?D.sales:null) : undefined;
+  const tot = sl===undefined ? D.inqMonth.length : sl ? sl.bulan.masuk : 0;      // inquiry MASUK bulan laporan
+  const pipe = D.inqPipeline;                                                    // pipeline berjalan (semua bulan)
+  const pipeN  = sl===undefined ? pipe.length : sl ? sl.berjalan : 0;
+  const pipeRp = sl===undefined ? pipe.reduce((s,x)=>s+(x.nominal||0),0) : sl ? sl.nilaiBerjalan : 0;
+  const dealN  = sl===undefined ? D.inqDealMo.length : sl ? sl.bulan.deal : 0;
+  const dealRp = sl===undefined ? D.inqDealMo.reduce((s,x)=>s+(x.nominal||0),0) : sl ? sl.bulan.nilaiDeal : 0;
   return {
     brand:      D.brand,
     doneRate:   agT ? D.agDone/agT*100 : null,
@@ -3504,15 +3566,16 @@ function xbMetrics(D){
     posts:      D.so.posts||0,
     er:         D.so.er || null,
     erDelta:    (D.so.er && D.sp.er) ? D.so.er-D.sp.er : null,
-    conv:       tot ? D.inqDealMo.length/tot*100 : null,
+    conv:       tot ? dealN/tot*100 : null,
     inqTot:     tot,
-    pipeN:      pipe.length,
-    pipeRp:     pipe.reduce((s,x)=>s+(x.nominal||0),0),
-    dealRp:     D.inqDealMo.reduce((s,x)=>s+(x.nominal||0),0),
+    dealN:      dealN,
+    pipeN:      pipeN,
+    pipeRp:     pipeRp,
+    dealRp:     dealRp,
     est:        D.bCur.est, proj:D.bCur.proj, act:D.bCur.act,
     serapan:    D.bCur.proj ? D.bCur.act/D.bCur.proj*100 : null,
     aktualKosong: !!D.bCur.proj && !D.bCur.act,
-    kosong:     !agT && !D.so.reach && !tot && !pipe.length && !D.bCur.proj,
+    kosong:     !agT && !D.so.reach && !tot && !pipeN && !D.bCur.proj,
   };
 }
 
@@ -3744,7 +3807,10 @@ function lapBrandData(brand, month, prevM, nextM){
   const insData = { brand, month, prevM, nextM, bCur, bNext, so, sp,
     ag, agDone, agProg, agLabel: statusLabel,
     inqMonth, inqPipeline, inqDealMo:inqW, inqCancelMo:inqL, inqTestN,
-    inqQuo:inqQ, inqSamp:inqS };
+    inqQuo:inqQ, inqSamp:inqS,
+    // Rove/Radja: inquiry dari Sales Pipeline (lihat insSales & xbMetrics).
+    pakaiSales: SALES_BRANDS.includes(brand), sales: spBrandOf(spAktif, brand) };
+  if(insData.pakaiSales) insData.inqTestN = 0;
 
   return { ag, agDone, agProg, agPlan, agBelum, agOverdue, agDueSoon, so, sp, bCur, bNext,
            inq, inqMonth, inqPipeline, inqQ, inqS, inqW, inqL, inqTestN, insData };
@@ -3757,7 +3823,16 @@ let lapPortfolio = null;
    disimpan per bulan selama halaman terbuka. Kalau gagal, Laporan tetap
    tampil — bagian ini cuma berisi catatan. */
 const SALES_APP = 'https://sales-pipeline.nrntimotius.workers.dev/';
+// Brand yang mencatat inquiry di Sales Pipeline: untuk mereka, daftar inquiry hub TIDAK dipakai di Laporan.
+const SALES_BRANDS = ['Rove Gifts','Radja Leather'];
 const spCache = {};
+let spAktif = null;   // ringkasan bulan yang sedang ditampilkan (diisi renderLaporan)
+function spBrandOf(SP, brand){
+  if(!SALES_BRANDS.includes(brand)) return null;
+  if(!SP) return { ok:false, error:'Belum dimuat.' };
+  if(!SP.success) return { ok:false, error:SP.error||'Gagal memuat.' };
+  return (SP.bisnis||[]).find(x=>x.brand===brand) || { ok:false, error:'Brand ini belum ada di Sales Pipeline.' };
+}
 async function fetchSalesBOD(month, year, force){
   const ym = year+'-'+String(MONTHS.indexOf(month)+1).padStart(2,'0');
   if(force || !spCache[ym]){
@@ -3767,7 +3842,7 @@ async function fetchSalesBOD(month, year, force){
   return spCache[ym];
 }
 const escS = s => String(s==null?'':s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const spHead = (sub) => `<div class="section-title">💼 Sales Pipeline${sub?' — '+sub:''} <span class="muted" style="font-size:12px;font-weight:400">(dari app Sales Pipeline · <a href="${SALES_APP}" target="_blank" rel="noopener">buka ↗</a>)</span></div>`;
+const spHead = (sub) => `<div class="section-title">💼 Sales Pipeline — Inquiry &amp; Order${sub?' '+sub:''} <span class="muted" style="font-size:12px;font-weight:400">(dari app Sales Pipeline · <a href="${SALES_APP}" target="_blank" rel="noopener">buka ↗</a>)</span></div>`;
 // Satu brand (Laporan per brand). Brand tanpa Sales Pipeline → kosong.
 function spBrandHtml(SP, brand, month){
   if(!SP) return '';
@@ -3779,9 +3854,10 @@ function spBrandHtml(SP, brand, month){
   const red=n=>n?' style="color:var(--red);font-weight:700"':'';
   return spHead(month)+`
     <div class="brandgrid">
-      <div class="bcard"><h3>Masuk ${month}</h3><div class="big">${B.masuk||0}</div></div>
+      <div class="bcard"><h3>📋 Inquiry masuk ${month}</h3><div class="big">${B.masuk||0}</div></div>
+      <div class="bcard"><h3>🤝 Jadi deal</h3><div class="big" style="color:var(--green4)">${B.deal||0}</div><div class="biglbl">sampai ${escS(b.dealDari)} · ${B.masuk?Math.round(B.deal/B.masuk*100):0}% · ${fmtRp(B.nilaiDeal)}</div></div>
+      <div class="bcard"><h3>❌ Batal</h3><div class="big" style="color:var(--red)">${B.batalKohort||0}</div><div class="biglbl">dari inquiry ${month}</div></div>
       <div class="bcard"><h3>✅ Selesai ${month}</h3><div class="big" style="color:var(--green4)">${B.selesai||0}</div><div class="biglbl">${fmtRp(B.nilaiSelesai)}</div></div>
-      <div class="bcard"><h3>❌ Batal ${month}</h3><div class="big" style="color:var(--red)">${B.batal||0}</div></div>
       <div class="bcard"><h3>🔄 Berjalan (hari ini)</h3><div class="big">${b.berjalan}</div><div class="biglbl">${fmtRp(b.nilaiBerjalan)}</div></div>
       <div class="bcard"><h3>⏳ Macet</h3><div class="big" style="color:var(--red)">${b.macet}</div><div class="biglbl">lewat batas hari tahapnya</div></div>
       <div class="bcard"><h3>📞 Perlu dihubungi</h3><div class="big" style="color:var(--amber)">${b.hubungiHariIni}</div><div class="biglbl">jadwal kontak s/d hari ini</div></div>
@@ -3793,7 +3869,7 @@ function spBrandHtml(SP, brand, month){
       ${pic.map(x=>`<tr><td>${escS(x.pic)}</td><td class="r num">${x.berjalan}</td><td class="r num"${red(x.macet)}>${x.macet||'—'}</td><td class="r num">${fmtRp(x.nilai)}</td></tr>`).join('')}
     </tbody></table></div>`:''}
     ${(b.alasanBatalTahunIni||[]).length?`<div class="ins-foot"><b>Alasan batal ${String(B.bulan||'').slice(0,4)}:</b> ${b.alasanBatalTahunIni.slice().sort((x,y)=>y.jumlah-x.jumlah).map(x=>escS(x.alasan)+' ('+x.jumlah+')').join(' · ')}</div>`:''}
-    <div class="ins-foot"><b>Masuk/Selesai/Batal</b> = ${month}. <b>Berjalan</b>, <b>Macet</b> dan tabel tahap = posisi hari ini (${escS(b.today||'')}).</div>`;
+    <div class="ins-foot"><b>Inquiry masuk</b>, <b>Jadi deal</b> dan <b>Batal</b> = inquiry yang masuk di ${month}; jadi deal = sudah sampai tahap ${escS(b.dealDari)} atau sesudahnya. <b>Selesai</b> = order ditutup Selesai di ${month}. <b>Berjalan</b>, <b>Macet</b>, tabel tahap = posisi hari ini (${escS(b.today||'')}). Sumber: spreadsheet Pipeline &amp; CRM ${escS(brand)}; daftar inquiry hub tidak dipakai untuk brand ini.</div>`;
 }
 // Semua brand (Laporan Portfolio): satu baris per brand yang memakai Sales Pipeline.
 function spPortfolioHtml(SP, month){
@@ -3801,14 +3877,15 @@ function spPortfolioHtml(SP, month){
   if(!SP.success) return spHead(month)+`<div class="ins-foot">${escS(SP.error||'Ringkasan belum bisa dimuat.')}</div>`;
   const L=SP.bisnis||[]; if(!L.length) return '';
   const T=k=>L.filter(b=>b.ok).reduce((s,b)=>s+(k(b)||0),0);
-  const rows=L.map(b=>b.ok?`<tr><td><b>${escS(b.brand)}</b></td><td class="r num">${b.bulan.masuk}</td><td class="r num">${b.bulan.selesai}</td><td class="r num">${fmtRp(b.bulan.nilaiSelesai)}</td><td class="r num">${b.bulan.batal}</td><td class="r num">${b.berjalan}</td><td class="r num">${fmtRp(b.nilaiBerjalan)}</td><td class="r num"${b.macet?' style="color:var(--red);font-weight:700"':''}>${b.macet}</td></tr>`
-    :`<tr><td><b>${escS(b.brand||b.name)}</b></td><td colspan="7" class="muted">${escS(b.error||'Belum bisa dibaca')}</td></tr>`).join('');
+  const pc=(a,b)=>b?Math.round(a/b*100)+'%':'—';
+  const rows=L.map(b=>b.ok?`<tr><td><b>${escS(b.brand)}</b></td><td class="r num">${b.bulan.masuk}</td><td class="r num">${b.bulan.deal} <span class="muted">(${escS(b.dealDari)})</span></td><td class="r num">${pc(b.bulan.deal,b.bulan.masuk)}</td><td class="r num">${fmtRp(b.bulan.nilaiDeal)}</td><td class="r num">${b.bulan.batalKohort}</td><td class="r num">${b.bulan.selesai}</td><td class="r num">${b.berjalan}</td><td class="r num">${fmtRp(b.nilaiBerjalan)}</td><td class="r num"${b.macet?' style="color:var(--red);font-weight:700"':''}>${b.macet}</td></tr>`
+    :`<tr><td><b>${escS(b.brand||b.name)}</b></td><td colspan="9" class="muted">${escS(b.error||'Belum bisa dibaca')}</td></tr>`).join('');
   return spHead(month)+`
     <div class="tablewrap"><table>
-      <thead><tr><th>Brand</th><th class="r">Masuk</th><th class="r">Selesai</th><th class="r">Nilai selesai</th><th class="r">Batal</th><th class="r">Berjalan (hari ini)</th><th class="r">Nilai berjalan</th><th class="r">Macet</th></tr></thead>
-      <tbody>${rows}<tr><td colspan="1"><b>Total</b></td><td class="r num"><b>${T(b=>b.bulan.masuk)}</b></td><td class="r num"><b>${T(b=>b.bulan.selesai)}</b></td><td class="r num"><b>${fmtRp(T(b=>b.bulan.nilaiSelesai))}</b></td><td class="r num"><b>${T(b=>b.bulan.batal)}</b></td><td class="r num"><b>${T(b=>b.berjalan)}</b></td><td class="r num"><b>${fmtRp(T(b=>b.nilaiBerjalan))}</b></td><td class="r num"><b>${T(b=>b.macet)}</b></td></tr></tbody>
+      <thead><tr><th>Brand</th><th class="r">Inquiry masuk</th><th class="r">Jadi deal</th><th class="r">Konversi</th><th class="r">Nilai deal</th><th class="r">Batal</th><th class="r">Selesai</th><th class="r">Berjalan (hari ini)</th><th class="r">Nilai berjalan</th><th class="r">Macet</th></tr></thead>
+      <tbody>${rows}<tr><td colspan="1"><b>Total</b></td><td class="r num"><b>${T(b=>b.bulan.masuk)}</b></td><td class="r num"><b>${T(b=>b.bulan.deal)}</b></td><td class="r num"><b>${pc(T(b=>b.bulan.deal),T(b=>b.bulan.masuk))}</b></td><td class="r num"><b>${fmtRp(T(b=>b.bulan.nilaiDeal))}</b></td><td class="r num"><b>${T(b=>b.bulan.batalKohort)}</b></td><td class="r num"><b>${T(b=>b.bulan.selesai)}</b></td><td class="r num"><b>${T(b=>b.berjalan)}</b></td><td class="r num"><b>${fmtRp(T(b=>b.nilaiBerjalan))}</b></td><td class="r num"><b>${T(b=>b.macet)}</b></td></tr></tbody>
     </table></div>
-    <div class="ins-foot">Hanya brand yang memakai app Sales Pipeline. Masuk/Selesai/Batal = ${month}; Berjalan & Macet = posisi hari ini.</div>`;
+    <div class="ins-foot">Rove Gifts &amp; Radja Leather mencatat inquiry di Sales Pipeline; angka Inquiry, Konversi &amp; Pipeline mereka di tabel perbandingan atas juga dari sini. Inquiry masuk/Jadi deal/Batal = inquiry yang masuk di ${month} (deal = sudah sampai tahap DP untuk Rove, PO untuk Radja). Selesai = ditutup di ${month}. Berjalan &amp; Macet = posisi hari ini.</div>`;
 }
 
 function renderPortfolio(month, year, prevM, nextM, SP){
@@ -3821,7 +3898,7 @@ function renderPortfolio(month, year, prevM, nextM, SP){
   const T = k => L.reduce((s,x)=>s+(x.M[k]||0),0);
   const tEst=T('est'), tProj=T('proj'), tAct=T('act'), tPipe=T('pipeRp'), tDeal=T('dealRp');
   const agTot=L.reduce((s,x)=>s+x.M.agT,0), agDone=L.reduce((s,x)=>s+x.P.agDone,0);
-  const inqTot=L.reduce((s,x)=>s+x.M.inqTot,0), dealN=L.reduce((s,x)=>s+x.P.inqW.length,0);
+  const inqTot=L.reduce((s,x)=>s+x.M.inqTot,0), dealN=L.reduce((s,x)=>s+(x.M.dealN||0),0);
   const erVals=L.filter(x=>x.M.er!=null);
   const avgER=erVals.length?erVals.reduce((s,x)=>s+x.M.er,0)/erVals.length:0;
   const tReach=L.reduce((s,x)=>s+x.M.reach,0);
@@ -3945,6 +4022,7 @@ async function renderLaporan(){
   const vcol=v=>v<=0?'var(--green4)':'var(--red)';
 
   const SP = await fetchSalesBOD(f.month, year);
+  spAktif = SP;
   if(f.brand === ALL_BRANDS){ renderPortfolio(f.month, year, prevM, nextM, SP); return; }
 
   lapNotes = await fetchLaporanNotes(f.brand, f.month, year);
@@ -3953,7 +4031,7 @@ async function renderLaporan(){
   const { ag, agDone, agProg, agPlan, so, sp, bCur, bNext, inq, inqQ, inqS, inqW, inqL, insData } = P;
   const dlt=(c,p,pct)=>{const d=c-p,up=d>=0;const v=pct?((d>=0?'+':'')+d.toFixed(2)+'pp'):((d>=0?'+':'')+fmtNum(Math.round(d)));return `<span style="color:${up?'var(--green4)':'var(--red)'};font-size:12px">${up?'▲':'▼'} ${v}</span>`;};
 
-  lapReport = { brand:f.brand, month:f.month, year, ag, agDone, agProg, agPlan, so, sp, prevM, bCur, bNext, nextM, inqQ, inqS, inqW, inqL };
+  lapReport = { brand:f.brand, month:f.month, year, ag, agDone, agProg, agPlan, so, sp, prevM, bCur, bNext, nextM, inqQ, inqS, inqW, inqL, sales: insData.sales };
 
   const opt=(arr,sel)=>arr.map(v=>`<option ${v===sel?'selected':''}>${v}</option>`).join('');
   const soRow=(lbl,c,p,pct)=>`<tr><td>${lbl}</td><td class="r num">${pct?p.toFixed(2)+'%':fmtNum(p)}</td><td class="r num">${pct?c.toFixed(2)+'%':fmtNum(c)}</td><td class="r">${dlt(c,p,pct)}</td></tr>`;
@@ -4001,6 +4079,7 @@ async function renderLaporan(){
       </div>
       ${lapAgendaTable(P)}
 
+      ${SALES_BRANDS.includes(f.brand) ? spBrandHtml(SP, f.brand, f.month) : `
       <div class="section-title">📋 Inquiry Masuk ${f.month}</div>
       <div class="brandgrid">
         <div class="bcard"><h3>Masuk bulan ini</h3><div class="big">${P.inqMonth.length}</div></div>
@@ -4016,9 +4095,7 @@ async function renderLaporan(){
         <div class="bcard"><h3>🔬 On going sampling</h3><div class="big" style="color:#5b3a8e">${inqS.length}</div><div class="biglbl">${fmtRp(sumK(inqS,'nominal'))}</div></div>
         <div class="bcard"><h3>Total potensi</h3><div class="big" style="font-size:19px">${fmtRp(sumK(P.inqPipeline,'nominal'))}</div></div>
       </div>
-      ${lapInqTable(P.inqPipeline,'Tidak ada pipeline yang berjalan.')}
-
-      ${spBrandHtml(SP, f.brand, f.month)}
+      ${lapInqTable(P.inqPipeline,'Tidak ada pipeline yang berjalan.')}`}
 
       ${insightHtml(insData)}
 
@@ -4060,13 +4137,23 @@ function exportLaporanExcel(){
     {Bagian:'Views '+R.month,Nilai:R.so.views},{Bagian:'Avg ER '+R.month,Nilai:R.so.er.toFixed(2)+'%'},
     {Bagian:'Anggaran '+R.month+' Proyeksi',Nilai:R.bCur.proj},{Bagian:'Anggaran '+R.month+' Aktual',Nilai:R.bCur.act},
     {Bagian:'Anggaran '+R.nextM+' Proyeksi',Nilai:R.bNext.proj},
-    {Bagian:'Inquiry Berjalan (Quotation)',Nilai:R.inqQ.length},{Bagian:'Inquiry On going sampling',Nilai:R.inqS.length},
-    {Bagian:'Inquiry Deal',Nilai:R.inqW.length},{Bagian:'Inquiry Cancel',Nilai:R.inqL.length},
+    ...(R.sales ? (R.sales.ok ? [
+      {Bagian:'Inquiry masuk (Sales Pipeline)',Nilai:R.sales.bulan.masuk},{Bagian:'Jadi deal (sampai '+R.sales.dealDari+')',Nilai:R.sales.bulan.deal},
+      {Bagian:'Nilai deal',Nilai:R.sales.bulan.nilaiDeal},{Bagian:'Batal',Nilai:R.sales.bulan.batalKohort},
+      {Bagian:'Selesai '+R.month,Nilai:R.sales.bulan.selesai},{Bagian:'Order berjalan',Nilai:R.sales.berjalan},
+      {Bagian:'Nilai berjalan',Nilai:R.sales.nilaiBerjalan},{Bagian:'Macet',Nilai:R.sales.macet}]
+      : [{Bagian:'Sales Pipeline',Nilai:'belum bisa dimuat: '+(R.sales.error||'')}]) : [
+      {Bagian:'Inquiry Berjalan (Quotation)',Nilai:R.inqQ.length},{Bagian:'Inquiry On going sampling',Nilai:R.inqS.length},
+      {Bagian:'Inquiry Deal',Nilai:R.inqW.length},{Bagian:'Inquiry Cancel',Nilai:R.inqL.length}]),
     {Bagian:'Wins',Nilai:lapNotes.wins},{Bagian:'Losses',Nilai:lapNotes.losses},{Bagian:'Opportunity',Nilai:lapNotes.opportunity},{Bagian:'Calon Problem',Nilai:lapNotes.problem},
   ]), 'Ringkasan');
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(R.ag.map(x=>({Card:x.card,Subtask:x.subtask,Deadline:x.deadline,'Sisa Hari':x.sisaHari,Status:x.status,PIC:x.pic}))), 'Agenda');
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
-    R.inqQ.concat(R.inqW,R.inqL).map(x=>({Customer:x.customer,Produk:x.product,Nominal:x.nominal,Status:x.status,PIC:x.salesPic}))), 'Inquiry');
+  if(R.sales && R.sales.ok)
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet((R.sales.perTahap||[]).filter(x=>x.jumlah)
+      .map(x=>({Tahap:x.tahap,Order:x.jumlah,'Nilai (Rp)':x.nilai,Macet:x.macet}))), 'Sales Pipeline');
+  else if(!R.sales)
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
+      R.inqQ.concat(R.inqW,R.inqL).map(x=>({Customer:x.customer,Produk:x.product,Nominal:x.nominal,Status:x.status,PIC:x.salesPic}))), 'Inquiry');
   XLSX.writeFile(wb, `Laporan_${R.brand}_${R.month}_${R.year}.xlsx`);
 }
 function printLaporan(){
