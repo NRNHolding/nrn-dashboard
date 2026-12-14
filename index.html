@@ -758,6 +758,7 @@ async function load(force){
       $('#subInfo').textContent = 'Penggunaan agency';
       renderAgency();
     } else if(tab.type==='laporan'){
+      if(force) Object.keys(spCache).forEach(k=>delete spCache[k]);
       if(force || !agendaData){ const r = await fetch(APPS_SCRIPT_URL+'?action=getAgendaHub'+PW()); agendaData = hubSiapkanBOD(await r.json()); }
       if(force || !finData){ const r = await fetch(APPS_SCRIPT_URL+'?action=getFinanceAll'+PW()); finData = await r.json(); }
       if(force || !mktData){ const r = await fetch(APPS_SCRIPT_URL+'?action=getMarketingAll'+PW()); mktData = normMktMonths(await r.json()); }
@@ -3751,7 +3752,66 @@ function lapBrandData(brand, month, prevM, nextM){
 
 /* ── View portfolio: ringkasan + perbandingan semua brand ── */
 let lapPortfolio = null;
-function renderPortfolio(month, year, prevM, nextM){
+/* ====== SALES PIPELINE (app terpisah, Rove & Radja) ======
+   Angka ringkas dibaca lewat hub (action=getSalesPipeline, password BOD),
+   disimpan per bulan selama halaman terbuka. Kalau gagal, Laporan tetap
+   tampil — bagian ini cuma berisi catatan. */
+const SALES_APP = 'https://sales-pipeline.nrntimotius.workers.dev/';
+const spCache = {};
+async function fetchSalesBOD(month, year, force){
+  const ym = year+'-'+String(MONTHS.indexOf(month)+1).padStart(2,'0');
+  if(force || !spCache[ym]){
+    try{ spCache[ym] = await fetch(APPS_SCRIPT_URL+'?action=getSalesPipeline&month='+ym+PW()).then(r=>r.json()); }
+    catch(e){ return { success:false, error:'Gagal terhubung ke server.' }; }
+  }
+  return spCache[ym];
+}
+const escS = s => String(s==null?'':s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const spHead = (sub) => `<div class="section-title">💼 Sales Pipeline${sub?' — '+sub:''} <span class="muted" style="font-size:12px;font-weight:400">(dari app Sales Pipeline · <a href="${SALES_APP}" target="_blank" rel="noopener">buka ↗</a>)</span></div>`;
+// Satu brand (Laporan per brand). Brand tanpa Sales Pipeline → kosong.
+function spBrandHtml(SP, brand, month){
+  if(!SP) return '';
+  if(!SP.success) return spHead(month)+`<div class="ins-foot">${escS(SP.error||'Ringkasan belum bisa dimuat.')}</div>`;
+  const b=(SP.bisnis||[]).find(x=>x.brand===brand);
+  if(!b) return '';
+  if(!b.ok) return spHead(month)+`<div class="ins-foot">${escS(b.error||'Spreadsheet pipeline belum bisa dibaca.')}</div>`;
+  const B=b.bulan||{}, tahap=(b.perTahap||[]).filter(x=>x.jumlah), pic=(b.perPic||[]).slice().sort((x,y)=>y.nilai-x.nilai);
+  const red=n=>n?' style="color:var(--red);font-weight:700"':'';
+  return spHead(month)+`
+    <div class="brandgrid">
+      <div class="bcard"><h3>Masuk ${month}</h3><div class="big">${B.masuk||0}</div></div>
+      <div class="bcard"><h3>✅ Selesai ${month}</h3><div class="big" style="color:var(--green4)">${B.selesai||0}</div><div class="biglbl">${fmtRp(B.nilaiSelesai)}</div></div>
+      <div class="bcard"><h3>❌ Batal ${month}</h3><div class="big" style="color:var(--red)">${B.batal||0}</div></div>
+      <div class="bcard"><h3>🔄 Berjalan (hari ini)</h3><div class="big">${b.berjalan}</div><div class="biglbl">${fmtRp(b.nilaiBerjalan)}</div></div>
+      <div class="bcard"><h3>⏳ Macet</h3><div class="big" style="color:var(--red)">${b.macet}</div><div class="biglbl">lewat batas hari tahapnya</div></div>
+      <div class="bcard"><h3>📞 Perlu dihubungi</h3><div class="big" style="color:var(--amber)">${b.hubungiHariIni}</div><div class="biglbl">jadwal kontak s/d hari ini</div></div>
+    </div>
+    ${tahap.length?`<div class="tablewrap"><table><thead><tr><th>Tahap</th><th class="r">Order</th><th class="r">Nilai</th><th class="r">Macet</th></tr></thead><tbody>
+      ${tahap.map(x=>`<tr><td>${escS(x.tahap)}</td><td class="r num">${x.jumlah}</td><td class="r num">${fmtRp(x.nilai)}</td><td class="r num"${red(x.macet)}>${x.macet||'—'}</td></tr>`).join('')}
+    </tbody></table></div>`:'<div class="ins-foot">Belum ada order di Sales Pipeline.</div>'}
+    ${pic.length?`<div class="tablewrap" style="margin-top:10px"><table><thead><tr><th>PIC</th><th class="r">Order berjalan</th><th class="r">Macet</th><th class="r">Nilai berjalan</th></tr></thead><tbody>
+      ${pic.map(x=>`<tr><td>${escS(x.pic)}</td><td class="r num">${x.berjalan}</td><td class="r num"${red(x.macet)}>${x.macet||'—'}</td><td class="r num">${fmtRp(x.nilai)}</td></tr>`).join('')}
+    </tbody></table></div>`:''}
+    ${(b.alasanBatalTahunIni||[]).length?`<div class="ins-foot"><b>Alasan batal ${String(B.bulan||'').slice(0,4)}:</b> ${b.alasanBatalTahunIni.slice().sort((x,y)=>y.jumlah-x.jumlah).map(x=>escS(x.alasan)+' ('+x.jumlah+')').join(' · ')}</div>`:''}
+    <div class="ins-foot"><b>Masuk/Selesai/Batal</b> = ${month}. <b>Berjalan</b>, <b>Macet</b> dan tabel tahap = posisi hari ini (${escS(b.today||'')}).</div>`;
+}
+// Semua brand (Laporan Portfolio): satu baris per brand yang memakai Sales Pipeline.
+function spPortfolioHtml(SP, month){
+  if(!SP) return '';
+  if(!SP.success) return spHead(month)+`<div class="ins-foot">${escS(SP.error||'Ringkasan belum bisa dimuat.')}</div>`;
+  const L=SP.bisnis||[]; if(!L.length) return '';
+  const T=k=>L.filter(b=>b.ok).reduce((s,b)=>s+(k(b)||0),0);
+  const rows=L.map(b=>b.ok?`<tr><td><b>${escS(b.brand)}</b></td><td class="r num">${b.bulan.masuk}</td><td class="r num">${b.bulan.selesai}</td><td class="r num">${fmtRp(b.bulan.nilaiSelesai)}</td><td class="r num">${b.bulan.batal}</td><td class="r num">${b.berjalan}</td><td class="r num">${fmtRp(b.nilaiBerjalan)}</td><td class="r num"${b.macet?' style="color:var(--red);font-weight:700"':''}>${b.macet}</td></tr>`
+    :`<tr><td><b>${escS(b.brand||b.name)}</b></td><td colspan="7" class="muted">${escS(b.error||'Belum bisa dibaca')}</td></tr>`).join('');
+  return spHead(month)+`
+    <div class="tablewrap"><table>
+      <thead><tr><th>Brand</th><th class="r">Masuk</th><th class="r">Selesai</th><th class="r">Nilai selesai</th><th class="r">Batal</th><th class="r">Berjalan (hari ini)</th><th class="r">Nilai berjalan</th><th class="r">Macet</th></tr></thead>
+      <tbody>${rows}<tr><td colspan="1"><b>Total</b></td><td class="r num"><b>${T(b=>b.bulan.masuk)}</b></td><td class="r num"><b>${T(b=>b.bulan.selesai)}</b></td><td class="r num"><b>${fmtRp(T(b=>b.bulan.nilaiSelesai))}</b></td><td class="r num"><b>${T(b=>b.bulan.batal)}</b></td><td class="r num"><b>${T(b=>b.berjalan)}</b></td><td class="r num"><b>${fmtRp(T(b=>b.nilaiBerjalan))}</b></td><td class="r num"><b>${T(b=>b.macet)}</b></td></tr></tbody>
+    </table></div>
+    <div class="ins-foot">Hanya brand yang memakai app Sales Pipeline. Masuk/Selesai/Batal = ${month}; Berjalan & Macet = posisi hari ini.</div>`;
+}
+
+function renderPortfolio(month, year, prevM, nextM, SP){
   const L = BR.map(b=>{
     const P = lapBrandData(b, month, prevM, nextM);
     return { brand:b, P, D:P.insData, R:buildInsight(P.insData), M:xbMetrics(P.insData) };
@@ -3825,6 +3885,8 @@ function renderPortfolio(month, year, prevM, nextM){
       </table></div>
       <div class="ins-foot"><b style="color:var(--green4)">Hijau</b> = terbaik di kolomnya · <b style="color:var(--red)">Merah</b> = terendah. Serapan dinilai terbalik: makin dekat 100% makin baik, jadi hijau = paling terkendali.</div>
 
+      ${spPortfolioHtml(SP, month)}
+
       <div class="section-title">🎯 Item Butuh Aksi per Brand</div>
       <div class="ins-grid">
         ${L.map(x=>`<div class="ins-col ${x.R.aksi.length>=3?'act':x.R.aksi.length?'warn':'good'}">
@@ -3882,7 +3944,8 @@ async function renderLaporan(){
   const avgK=(a,k)=>a.length?a.reduce((s,x)=>s+(x[k]||0),0)/a.length:0;
   const vcol=v=>v<=0?'var(--green4)':'var(--red)';
 
-  if(f.brand === ALL_BRANDS){ renderPortfolio(f.month, year, prevM, nextM); return; }
+  const SP = await fetchSalesBOD(f.month, year);
+  if(f.brand === ALL_BRANDS){ renderPortfolio(f.month, year, prevM, nextM, SP); return; }
 
   lapNotes = await fetchLaporanNotes(f.brand, f.month, year);
 
@@ -3954,6 +4017,8 @@ async function renderLaporan(){
         <div class="bcard"><h3>Total potensi</h3><div class="big" style="font-size:19px">${fmtRp(sumK(P.inqPipeline,'nominal'))}</div></div>
       </div>
       ${lapInqTable(P.inqPipeline,'Tidak ada pipeline yang berjalan.')}
+
+      ${spBrandHtml(SP, f.brand, f.month)}
 
       ${insightHtml(insData)}
 
