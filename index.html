@@ -2666,7 +2666,7 @@ function buildInsight(D){
   }
 
   /* ═══ SALES PIPELINE ═══
-     Rove Gifts & Radja Leather mencatat inquiry di app Sales Pipeline, bukan di
+     Brand di Sales Pipeline (Rove, Radja, Revolt, Winddam) mencatat inquiry di app itu, bukan di
      daftar inquiry hub. Untuk brand itu bagian Inquiry diganti angka ringkas dari
      app tsb (D.sales); daftar inquiry hub tidak dinilai sama sekali. */
   if(D.pakaiSales){ insSales(D, put, S, W, A); return { sudah:S, perhatian:W, aksi:A }; }
@@ -3824,7 +3824,7 @@ let lapPortfolio = null;
    tampil — bagian ini cuma berisi catatan. */
 const SALES_APP = 'https://sales-pipeline.nrntimotius.workers.dev/';
 // Brand yang mencatat inquiry di Sales Pipeline: untuk mereka, daftar inquiry hub TIDAK dipakai di Laporan.
-const SALES_BRANDS = ['Rove Gifts','Radja Leather'];
+const SALES_BRANDS = ['Rove Gifts','Radja Leather','Revolt Industry','Winddam ID'];
 const spCache = {};
 let spAktif = null;   // ringkasan bulan yang sedang ditampilkan (diisi renderLaporan)
 function spBrandOf(SP, brand){
@@ -3885,7 +3885,7 @@ function spPortfolioHtml(SP, month){
       <thead><tr><th>Brand</th><th class="r">Inquiry masuk</th><th class="r">Jadi deal</th><th class="r">Konversi</th><th class="r">Nilai deal</th><th class="r">Batal</th><th class="r">Selesai</th><th class="r">Berjalan (hari ini)</th><th class="r">Nilai berjalan</th><th class="r">Macet</th></tr></thead>
       <tbody>${rows}<tr><td colspan="1"><b>Total</b></td><td class="r num"><b>${T(b=>b.bulan.masuk)}</b></td><td class="r num"><b>${T(b=>b.bulan.deal)}</b></td><td class="r num"><b>${pc(T(b=>b.bulan.deal),T(b=>b.bulan.masuk))}</b></td><td class="r num"><b>${fmtRp(T(b=>b.bulan.nilaiDeal))}</b></td><td class="r num"><b>${T(b=>b.bulan.batalKohort)}</b></td><td class="r num"><b>${T(b=>b.bulan.selesai)}</b></td><td class="r num"><b>${T(b=>b.berjalan)}</b></td><td class="r num"><b>${fmtRp(T(b=>b.nilaiBerjalan))}</b></td><td class="r num"><b>${T(b=>b.macet)}</b></td></tr></tbody>
     </table></div>
-    <div class="ins-foot">Rove Gifts &amp; Radja Leather mencatat inquiry di Sales Pipeline; angka Inquiry, Konversi &amp; Pipeline mereka di tabel perbandingan atas juga dari sini. Inquiry masuk/Jadi deal/Batal = inquiry yang masuk di ${month} (deal = sudah sampai tahap DP untuk Rove, PO untuk Radja). Selesai = ditutup di ${month}. Berjalan &amp; Macet = posisi hari ini.</div>`;
+    <div class="ins-foot">Brand yang memakai Sales Pipeline mencatat inquiry di sana; angka Inquiry, Konversi &amp; Pipeline mereka di tabel perbandingan atas juga dari sini. Inquiry masuk/Jadi deal/Batal = inquiry yang masuk di ${month} (deal = sudah sampai tahap di kolom Jadi deal: DP untuk template Rove, PO untuk template Radja). Selesai = ditutup di ${month}. Berjalan &amp; Macet = posisi hari ini.</div>`;
 }
 
 function renderPortfolio(month, year, prevM, nextM, SP){
