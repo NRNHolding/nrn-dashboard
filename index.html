@@ -396,6 +396,159 @@ table thead th{cursor:pointer;user-select:none}.sort-ind{opacity:.55;font-size:.
   .horkol.nanti,.horkol.dua{display:none}
   .horkisi::after{content:"Kolom \201C2 minggu\201D dan \201CNanti\201D disembunyikan di layar sempit.";
     font-size:11px;color:var(--text3)}}
+/* ══════ Papan Keputusan (ringkas BOD) ════════════════════════════
+   Semua batang satu warna. Empat warna brand gagal uji buta warna
+   (Revolt vs Radja ΔE 1,5 deutan), jadi yang membedakan panjangnya.
+   Warna brand cuma garis 3px di sebelah namanya; merah/kuning khusus
+   status dan selalu bertulisan. */
+.dbiru{--db:#2f4a7a;--dbbg:#e4e9f3}
+.dkpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(176px,1fr));gap:11px}
+.dkp{background:var(--white);border:1px solid var(--cream2);border-radius:12px;
+  padding:13px 15px;box-shadow:var(--shadow)}
+.dkp .l{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--text3);margin-bottom:6px}
+.dkp .v{font-size:26px;font-weight:700;letter-spacing:-.025em;line-height:1.05}
+.dkp .v small{font-size:13.5px;font-weight:600;color:var(--text2);letter-spacing:0}
+.dkp .d{font-size:11.5px;color:var(--text2);margin-top:4px}
+.dkp .d b{color:var(--text)}
+.dkp .trek{height:5px;border-radius:999px;background:var(--cream2);overflow:hidden;margin-top:8px}
+.dkp .trek span{display:block;height:100%;border-radius:999px;background:var(--gold)}
+.dkp .trek.lewat span{background:var(--red)}
+.dkp .spark{display:block;margin-top:8px;width:100%;height:28px}
+
+.djd{font-size:11px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--text3);margin:22px 0 9px;display:flex;align-items:center;gap:9px}
+.djd .n{background:var(--cream2);color:var(--text2);border-radius:999px;padding:1px 8px;
+  font-size:10.5px;letter-spacing:0}
+.djd .n.urgent{background:var(--red-bg);color:var(--red)}
+.djd .sp{flex:1}
+.djd .kecil{font-size:10.5px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--text3)}
+.dktu{background:var(--white);border:1px solid var(--cream2);border-radius:12px;box-shadow:var(--shadow)}
+.dkisi{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+@media(max-width:900px){.dkisi{grid-template-columns:1fr}}
+.dkosong{padding:22px 16px;text-align:center;color:var(--text3);font-size:13px}
+.dkosong b{display:block;color:var(--green4);font-size:14px;margin-bottom:3px}
+.dnum{font-family:'IBM Plex Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+
+/* meja keputusan */
+.dkep{display:flex;gap:12px;align-items:center;padding:13px 15px;
+  border-bottom:1px solid var(--cream2);flex-wrap:wrap}
+.dkep:last-child{border-bottom:none}
+.dkep .bm{width:3px;align-self:stretch;border-radius:999px;flex-shrink:0;min-height:38px}
+.dkep .isi{flex:1;min-width:190px}
+.dkep .br{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--text3)}
+.dkep .ag{font-size:14.5px;font-weight:600;margin:1px 0 2px}
+.dkep .mt{font-size:11.5px;color:var(--text2)}
+.dkep .nom{flex-shrink:0;text-align:right}
+.dkep .nom b{font-size:19px;font-weight:700;letter-spacing:-.02em;display:block}
+.dkep .nom small{font-size:10.5px;color:var(--text3)}
+.dkep .aksi{display:flex;gap:6px;flex-shrink:0}
+.dbtn{border:1px solid var(--cream3);background:var(--white);color:var(--text);
+  padding:7px 14px;border-radius:9px;font-size:12.5px;font-weight:600;cursor:pointer}
+.dbtn:hover{border-color:var(--text3)}
+.dbtn.ok{background:var(--green);border-color:var(--green);color:#fff}
+.dbtn.ok:hover{background:var(--green2)}
+.dbtn.no{color:var(--red);border-color:var(--red-bg);background:var(--red-bg)}
+.dbtn[disabled]{opacity:.5;cursor:default}
+
+/* pengecualian */
+.dmls{display:flex;gap:11px;align-items:center;padding:9px 15px;
+  border-bottom:1px solid var(--cream2);width:100%;text-align:left;background:none;
+  border-left:none;border-right:none;border-top:none;cursor:pointer}
+.dmls:last-child{border-bottom:none}
+.dmls:hover{background:var(--cream)}
+.dmls .tag{font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+  padding:3px 7px;border-radius:5px;flex-shrink:0;width:98px;text-align:center}
+.dmls .tag.telat{background:var(--red-bg);color:var(--red)}
+.dmls .tag.boros{background:var(--amber-bg);color:var(--amber)}
+.dmls .tag.diam{background:#e4e9f3;color:#2f4a7a}
+.dmls .tx{flex:1;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dmls .tx b{font-weight:600}
+.dmls .tx span{color:var(--text2);font-size:11.5px}
+.dmls .kn{font-size:11.5px;color:var(--text2);flex-shrink:0}
+@media(max-width:620px){.dmls{flex-wrap:wrap}.dmls .tag{width:auto}.dmls .tx{white-space:normal}}
+
+/* meter per brand */
+.dmtr{display:grid;grid-template-columns:132px 1fr 152px;gap:12px;align-items:center;
+  padding:9px 15px;width:100%;text-align:left;background:none;border:none;
+  border-bottom:1px solid var(--cream2);cursor:pointer}
+.dmtr:last-child{border-bottom:none}
+.dmtr:hover{background:var(--cream)}
+.dmtr .nm{display:flex;align-items:center;gap:8px;min-width:0}
+.dmtr .nm i{width:3px;height:17px;border-radius:999px;flex-shrink:0;font-style:normal}
+.dmtr .nm span{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dmtr .bar{height:9px;border-radius:999px;background:var(--cream2);overflow:hidden;position:relative}
+.dmtr .bar>span{display:block;height:100%;border-radius:999px;background:var(--gold)}
+.dmtr .bar.lewat>span{background:var(--red)}
+.dmtr .bar.mepet>span{background:var(--amber)}
+.dmtr .bar i{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--text);
+  opacity:.5;border-radius:2px}
+.dmtr .ang{font-size:12px;text-align:right;color:var(--text2);white-space:nowrap}
+.dmtr .ang b{color:var(--text);font-weight:600}
+@media(max-width:620px){.dmtr{grid-template-columns:1fr;gap:5px}
+  .dmtr .ang{text-align:left;white-space:normal}}
+
+/* batang per jenis */
+.dbrr{display:grid;grid-template-columns:106px 1fr 100px;gap:11px;align-items:center;padding:7px 15px}
+.dbrr .bar{height:16px;border-radius:0 4px 4px 0;background:var(--gold);min-width:2px}
+.dbrr .ang{font-size:12px;text-align:right;color:var(--text2);white-space:nowrap}
+.dbrr .ang b{color:var(--text);font-weight:600}
+.dkat{font-size:9.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;
+  padding:3px 8px;border-radius:6px;display:inline-block}
+@media(max-width:620px){.dbrr{grid-template-columns:90px 1fr 74px;gap:8px;padding:6px 11px}}
+
+/* batang per bulan */
+.dtren{padding:15px 15px 9px}
+.dtkisi{display:flex;gap:6px;align-items:flex-end;height:140px}
+.dtkol{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;
+  gap:4px;height:100%}
+.dtkol .pas{width:100%;max-width:72px;display:flex;gap:2px;align-items:flex-end;height:100%}
+.dtkol .b{flex:1;border-radius:4px 4px 0 0;min-height:2px}
+.dtkol .b.bud{background:var(--cream2)}
+.dtkol .b.akt{background:var(--gold)}
+.dtkol .b.akt.lewat{background:var(--red)}
+.dtkol .lb{font-size:10.5px;color:var(--text3);white-space:nowrap}
+.dtkol.kini .lb{color:var(--text);font-weight:700}
+.dtgar{border-top:1px solid var(--cream2);margin-top:2px}
+.dlgd{display:flex;gap:15px;align-items:center;flex-wrap:wrap;padding:11px 15px 2px;
+  font-size:11.5px;color:var(--text2)}
+.dlgd i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;
+  vertical-align:-1px;font-style:normal}
+
+/* tabel */
+.dtbb{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.dtb{width:100%;border-collapse:collapse;font-size:13px}
+.dtb th{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);
+  text-align:left;padding:10px 12px;border-bottom:1px solid var(--cream2);font-weight:700;white-space:nowrap}
+.dtb th.r,.dtb td.r{text-align:right}
+.dtb td{padding:10px 12px;border-bottom:1px solid var(--cream2)}
+.dtb tbody tr:last-child td{border-bottom:none}
+.dtb tbody tr.klik{cursor:pointer}
+.dtb tbody tr.klik:hover{background:var(--cream)}
+.dtb .bn{display:flex;align-items:center;gap:8px;font-weight:600}
+.dtb .bn i{width:3px;height:16px;border-radius:999px;flex-shrink:0;font-style:normal}
+.dtb .mini{height:6px;width:64px;border-radius:999px;background:var(--cream2);
+  overflow:hidden;display:inline-block;vertical-align:middle}
+.dtb .mini span{display:block;height:100%;border-radius:999px;background:var(--gold)}
+.dtb .mini.lewat span{background:var(--red)}
+
+/* garis waktu */
+.dgw{display:flex;gap:3px;padding:13px 14px 9px;overflow-x:auto}
+.dgwh{flex:1;min-width:38px;border-radius:8px;background:var(--cream);padding:6px 3px;
+  text-align:center;border:1px solid transparent}
+.dgwh.kini{background:var(--gold-bg);border-color:var(--gold2)}
+.dgwh.libur{opacity:.5}
+.dgwh .hr{font-size:9.5px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em}
+.dgwh .tg{font-size:14px;font-weight:700;margin:1px 0 5px}
+.dgwh .dot{display:block;width:100%;height:4px;border-radius:999px;background:#a8d3d5}
+.dgwh .dot.telat{background:var(--red)}
+.dgwh .dot.byk{background:var(--gold)}
+.dgwh .jm{font-size:10px;color:var(--text2);margin-top:3px}
+
+#dtip{position:fixed;z-index:95;pointer-events:none;opacity:0;transition:opacity .09s;
+  background:#15171a;color:#fff;padding:7px 10px;border-radius:8px;font-size:11.5px;
+  line-height:1.45;max-width:230px;box-shadow:0 6px 22px rgba(0,0,0,.26)}
+#dtip.on{opacity:1}
+#dtip b{color:var(--gold2)}
 @media (pointer: coarse){
   .bprow .g1{ grid-template-columns:26px 152px 110px 1fr 30px; }
   .bprow .g1 .grip{ font-size:17px; min-height:40px; }
@@ -648,17 +801,350 @@ function statusPill(st){
 }
 
 let agView='horison';          // 'papan' | 'timeline'
+
+/* ══════ Papan Keputusan (ringkas BOD) ════════════════════════════
+   Diturunkan dari agendaData — tidak ada angka yang disimpan terpisah,
+   jadi tidak bisa melenceng dari Papan. */
+const DB_HARI=['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
+const DB_BL3=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+const DB_WARNA={'Revolt Industry':'#b23b2e','Radja Leather':'#8a6410',
+  'Rove Gifts':'#2f6b45','Winddam ID':'#2f4a7a'};
+const DB_KATW={Marketing:['#e4e9f3','#2f4a7a'],Sales:['#dff0e4','#2f6b45'],
+  Produk:['#f2e4f1','#6b2a68'],Event:['#fbf1da','#8a6410'],
+  Operasional:['#e3e3dd','#585d63'],Customer:['#dcedec','#0f5f63']};
+const DB_DIAM=14;   // hari tanpa perubahan sebelum disebut tidak bergerak
+function dbP(a,b){ return b?Math.round(a/b*100):0; }
+function dbW(n){ return DB_WARNA[n]||'#8c9199'; }
+function dbKatW(k){ return DB_KATW[k]||['#e3e3dd','#585d63']; }
+function dbKartu(){ return (agendaData&&agendaData.kartu)||[]; }
+function dbUmur(iso){
+  if(!iso) return null;
+  const t=new Date(String(iso).replace(' ','T'));
+  if(isNaN(t.getTime())) return null;
+  return Math.floor((Date.now()-t.getTime())/86400000);
+}
+// Ringkasan per brand, dihitung sekali lalu dipakai meter, tabel dan angka atas.
+function dbPerBrand(){
+  const m={};
+  dbKartu().forEach(k=>{
+    const b=String(k.brand||'(tanpa brand)');
+    if(!m[b]) m[b]={nama:b,agenda:0,selesai:0,jalan:0,telat:0,budget:0,pakai:0,usul:0,pic:{}};
+    const o=m[b];
+    o.agenda++; o.budget+=Number(k.budget)||0; o.pakai+=Number(k.aktual)||0;
+    if(k.pic) o.pic[k.pic]=(o.pic[k.pic]||0)+1;
+    const subs=k.subs||[];
+    if(subs.length && subs.every(s=>s.status==='Selesai')) o.selesai++;
+    else if(subs.some(s=>s.status==='Sedang jalan')) o.jalan++;
+    const u=bpUsulOf(b,String(k.id||''));
+    if(u) o.usul+=Number(u.budget)||0;
+  });
+  ((agendaData&&agendaData.detail)||[]).forEach(d=>{
+    const o=m[String(d.brand||'(tanpa brand)')]; if(!o) return;
+    if(d.status!=='Selesai'&&d.status!=='Batal'&&d.sisaHari!==null&&d.sisaHari<0) o.telat++;
+  });
+  return Object.keys(m).sort().map(k=>{
+    const o=m[k];
+    const nama=Object.keys(o.pic).sort((a,b)=>o.pic[b]-o.pic[a])[0]||'';
+    o.picUtama=nama; return o;
+  });
+}
+function dbKpiHtml(){
+  const br=dbPerBrand();
+  const bud=br.reduce((a,b)=>a+b.budget,0), pak=br.reduce((a,b)=>a+b.pakai,0);
+  const ag=br.reduce((a,b)=>a+b.agenda,0),  sel=br.reduce((a,b)=>a+b.selesai,0);
+  const tel=br.reduce((a,b)=>a+b.telat,0);
+  const pend=usulanPending(), usul=pend.reduce((a,o)=>a+(Number(o.budget)||0),0);
+  const p=dbP(pak,bud), tren=dbTren();
+  let spark='';
+  if(tren.length>1){
+    const mx=Math.max.apply(null,tren.map(t=>t.akt))||1;
+    spark='<svg class="spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">'
+      +'<polyline points="'+tren.map((t,i)=>(i/(tren.length-1)*100)+','+(28-t.akt/mx*24)).join(' ')
+      +'" fill="none" stroke="var(--gold)" stroke-width="2" vector-effect="non-scaling-stroke" '
+      +'stroke-linejoin="round"/></svg>';
+  }
+  return '<div class="dkpi">'
+    +'<div class="dkp"><div class="l">Budget disepakati</div>'
+      +'<div class="v dnum">'+(bud?ag3Pendek(bud):'\u2014')+'</div>'
+      +'<div class="d">'+br.length+' brand \u00b7 '+ag+' agenda</div></div>'
+    +'<div class="dkp"><div class="l">Terpakai</div>'
+      +'<div class="v dnum">'+(pak?ag3Pendek(pak):'\u2014')+(bud?' <small>'+p+'%</small>':'')+'</div>'
+      +'<div class="d">'+(bud?('sisa <b class="dnum">'+ag3Pendek(Math.max(0,bud-pak))+'</b>')
+                             :'budget belum disepakati')+'</div>'
+      +(bud?('<div class="trek'+(p>100?' lewat':'')+'"><span style="width:'
+             +Math.min(100,p)+'%"></span></div>'):'')+'</div>'
+    +'<div class="dkp"><div class="l">Agenda selesai</div>'
+      +'<div class="v dnum">'+sel+' <small>dari '+ag+'</small></div>'
+      +'<div class="d">'+(tel?('<b style="color:var(--red)">'+tel+' pekerjaan lewat tenggat</b>')
+                             :'tidak ada yang lewat tenggat')+'</div>'
+      +'<div class="trek"><span style="width:'+dbP(sel,ag)+'%"></span></div></div>'
+    +'<div class="dkp"><div class="l">Menunggu approval</div>'
+      +'<div class="v dnum" style="color:'+(pend.length?'var(--amber)':'var(--text)')+'">'
+      +(usul?ag3Pendek(usul):'\u2014')+'</div>'
+      +'<div class="d">'+(pend.length?(pend.length+' usulan menunggu kamu'):'tidak ada usulan')
+      +'</div>'+spark+'</div></div>';
+}
+/* Meja keputusan: usulan budget yang menunggu. Tombolnya memakai
+   budgetDecision yang sama dengan tab Finance, jadi satu jalur saja. */
+function dbKeputusanHtml(){
+  const p=usulanPending();
+  if(!p.length) return '<div class="dktu"><div class="dkosong"><b>Tidak ada yang menunggu</b>'
+    +'Semua usulan budget sudah kamu jawab.</div></div>';
+  return '<div class="dktu">'+p.map(o=>{
+    const brand=String(o.brand||''), card=String(o.card||'');
+    // Kartunya sudah di tangan, jadi judulnya diambil dari situ. bpJudulDariId
+    // hanya cadangan: ia menolak id yang bukan K+8 karakter.
+    const k=dbKartu().find(x=>String(x.brand)===brand&&String(x.id)===card);
+    const judul=(k&&k.judul)
+      ||(typeof bpJudulDariId==='function'&&bpJudulDariId(card))||card;
+    const lama=k?Number(k.budget)||0:0;
+    return '<div class="dkep"><div class="bm" style="background:'+dbW(brand)+'"></div>'
+      +'<div class="isi"><div class="br">'+bpEsc(brand)+'</div>'
+      +'<div class="ag">'+bpEsc(judul)+'</div>'
+      +'<div class="mt">'+(o.proposedBy?('diajukan '+bpEsc(o.proposedBy)):'tanpa pengusul')
+        +(o.proposedAt?(' \u00b7 '+bpEsc(o.proposedAt)):'')
+        +(o.month?(' \u00b7 '+bpEsc(o.month)):'')+'</div></div>'
+      +'<div class="nom"><b class="dnum">'+ag3Pendek(Number(o.budget)||0)+'</b>'
+      +'<small>'+(lama>0?('naik dari '+ag3Pendek(lama)):'anggaran baru')+'</small></div>'
+      +'<div class="aksi">'
+      +'<button class="dbtn no" data-dtolak="1" data-b="'+bpEsc(brand)+'" data-c="'+bpEsc(card)
+        +'" data-y="'+(o.year||new Date().getFullYear())+'">Tolak</button>'
+      +'<button class="dbtn ok" data-dsetuju="1" data-b="'+bpEsc(brand)+'" data-c="'+bpEsc(card)
+        +'" data-y="'+(o.year||new Date().getFullYear())+'">Setujui</button></div></div>';
+  }).join('')+'</div>';
+}
+/* Pengecualian saja. Kalau semua beres, bagian ini memang pendek. */
+function dbMeleset(){
+  const out=[], det=(agendaData&&agendaData.detail)||[];
+  dbKartu().forEach(k=>{
+    const brand=String(k.brand||''), id=String(k.id||'');
+    const judul=String(k.judul||'');
+    const telat=det.filter(d=>d.idKartu===id&&d.brand===brand
+      &&d.status!=='Selesai'&&d.status!=='Batal'&&d.sisaHari!==null&&d.sisaHari<0);
+    if(telat.length){
+      const paling=Math.min.apply(null,telat.map(d=>d.sisaHari));
+      out.push({jenis:'telat',brand:brand,ag:judul,id:id,berat:100+(-paling),
+        ket:telat.length+' pekerjaan lewat',kanan:(-paling)+' hari'});
+    }
+    const bud=Number(k.budget)||0, akt=Number(k.aktual)||0;
+    if(bud>0&&akt>bud) out.push({jenis:'boros',brand:brand,ag:judul,id:id,
+      berat:50+dbP(akt-bud,bud),
+      ket:ag3Pendek(akt)+' dari '+ag3Pendek(bud),kanan:'lewat '+ag3Pendek(akt-bud)});
+    const umur=dbUmur(k.diubahAt);
+    const hidup=(k.subs||[]).some(s=>s.status!=='Selesai'&&s.status!=='Batal');
+    if(hidup&&umur!==null&&umur>=DB_DIAM) out.push({jenis:'diam',brand:brand,ag:judul,id:id,
+      berat:umur,ket:'tanpa perubahan',kanan:umur+' hari'});
+  });
+  return out.sort((a,b)=>b.berat-a.berat);
+}
+function dbMelesetHtml(){
+  const m=dbMeleset();
+  if(!m.length) return '<div class="dktu"><div class="dkosong"><b>Semua on track</b>'
+    +'Tidak ada yang lewat tenggat, lewat budget, atau mandek.</div></div>';
+  const L={telat:'Lewat tenggat',boros:'Lewat budget',diam:'Tidak bergerak'};
+  return '<div class="dktu">'+m.slice(0,10).map(x=>
+    '<button class="dmls" data-dkartu="'+bpEsc(x.id)+'" data-dbrand="'+bpEsc(x.brand)+'">'
+    +'<span class="tag '+x.jenis+'">'+L[x.jenis]+'</span>'
+    +'<span class="tx"><b>'+bpEsc(x.ag)+'</b> <span>\u00b7 '+bpEsc(x.brand)+' \u00b7 '+bpEsc(x.ket)+'</span></span>'
+    +'<span class="kn dnum">'+bpEsc(x.kanan)+'</span></button>').join('')
+  +(m.length>10?('<div class="dkosong" style="padding:10px">dan '+(m.length-10)
+    +' lagi, semuanya lebih ringan dari itu</div>'):'')+'</div>';
+}
+/* Meter per brand: tiap baris punya batasnya sendiri, garis tegak = budget. */
+function dbMeterHtml(){
+  const br=dbPerBrand().filter(b=>b.budget>0||b.pakai>0);
+  if(!br.length) return '<div class="dktu"><div class="dkosong">'
+    +'Belum ada budget atau pengeluaran tercatat.</div></div>';
+  const mx=Math.max.apply(null,br.map(b=>Math.max(b.budget,b.pakai)))||1;
+  return '<div class="dktu">'+br.map(b=>{
+    const p=dbP(b.pakai,b.budget), kls=p>100?'lewat':p>=90?'mepet':'';
+    return '<button class="dmtr" data-dfbrand="'+bpEsc(b.nama)+'" data-dtip="<b>'+bpEsc(b.nama)+'</b><br>'
+      +'terpakai '+fmtRp(b.pakai)+'<br>budget '+fmtRp(b.budget)+'<br>'
+      +(b.budget?(p>100?('lewat '+fmtRp(b.pakai-b.budget)):('sisa '+fmtRp(b.budget-b.pakai)))
+                :'budget belum disepakati')+'">'
+      +'<span class="nm"><i style="background:'+dbW(b.nama)+'"></i><span>'+bpEsc(b.nama)+'</span></span>'
+      +'<span class="bar '+kls+'"><span style="width:'+Math.min(100,b.pakai/mx*100)+'%"></span>'
+      +(b.budget?('<i style="left:'+(b.budget/mx*100)+'%"></i>'):'')+'</span>'
+      +'<span class="ang dnum"><b>'+ag3Pendek(b.pakai)+'</b> / '
+      +(b.budget?ag3Pendek(b.budget):'\u2014')+' \u00b7 '+(b.budget?p+'%':'\u2014')+'</span></button>';
+  }).join('')+'</div>';
+}
+/* Ke mana uangnya pergi, per jenis agenda. */
+function dbJenisHtml(){
+  const m={};
+  dbKartu().forEach(k=>{
+    const j=String(k.kategori||'Tanpa jenis');
+    if(!m[j]) m[j]={nama:j,pakai:0,agenda:0};
+    m[j].pakai+=Number(k.aktual)||0; m[j].agenda++;
+  });
+  const arr=Object.keys(m).map(k=>m[k]).filter(x=>x.pakai>0).sort((a,b)=>b.pakai-a.pakai);
+  if(!arr.length) return '<div class="dktu"><div class="dkosong">'
+    +'Belum ada pengeluaran tercatat.</div></div>';
+  const mx=arr[0].pakai, tot=arr.reduce((a,x)=>a+x.pakai,0);
+  return '<div class="dktu" style="padding:5px 0">'+arr.map(x=>{
+    const w=dbKatW(x.nama);
+    return '<div class="dbrr" data-dtip="<b>'+bpEsc(x.nama)+'</b><br>'+fmtRp(x.pakai)+'<br>'
+      +dbP(x.pakai,tot)+'% dari seluruh belanja<br>'+x.agenda+' agenda">'
+      +'<span><span class="dkat" style="background:'+w[0]+';color:'+w[1]+'">'+bpEsc(x.nama)+'</span></span>'
+      +'<span class="bar" style="width:'+(x.pakai/mx*100)+'%"></span>'
+      +'<span class="ang dnum"><b>'+ag3Pendek(x.pakai)+'</b> \u00b7 '+dbP(x.pakai,tot)+'%</span></div>';
+  }).join('')+'</div>';
+}
+/* Enam bulan terakhir. Bulan kartu dipakai apa adanya — itu yang dipakai
+   papan, jadi angkanya tidak bisa beda dari yang dilihat tim brand. */
+function dbTren(){
+  const M=(typeof MONTHS!=='undefined'&&MONTHS)||['Januari','Februari','Maret','April','Mei',
+    'Juni','Juli','Agustus','September','Oktober','November','Desember'];
+  const m={};
+  dbKartu().forEach(k=>{
+    const i=M.indexOf(String(k.bulan||'')); if(i<0) return;
+    const th=Number(k.tahun)||new Date().getFullYear();
+    const key=th*12+i;
+    if(!m[key]) m[key]={key:key,bl:DB_BL3[i],th:th,bud:0,akt:0};
+    m[key].bud+=Number(k.budget)||0; m[key].akt+=Number(k.aktual)||0;
+  });
+  return Object.keys(m).map(k=>m[k]).sort((a,b)=>a.key-b.key).slice(-6);
+}
+function dbTrenHtml(){
+  const t=dbTren();
+  if(t.length<2) return '';
+  const mx=Math.max.apply(null,t.map(x=>Math.max(x.bud,x.akt)))||1;
+  return '<div class="dktu"><div class="dtren"><div class="dtkisi">'
+    +t.map((x,i)=>{
+      const lewat=x.akt>x.bud&&x.bud>0, kini=i===t.length-1;
+      return '<div class="dtkol'+(kini?' kini':'')+'" data-dtip="<b>'+x.bl+' '+x.th+'</b><br>'
+        +'budget '+fmtRp(x.bud)+'<br>aktual '+fmtRp(x.akt)+'<br>'
+        +(x.bud?(lewat?('lewat '+fmtRp(x.akt-x.bud)):('sisa '+fmtRp(x.bud-x.akt)))
+               :'budget belum disepakati')+'">'
+        +'<span class="pas"><span class="b bud" style="height:'+(x.bud/mx*100)+'%"></span>'
+        +'<span class="b akt'+(lewat?' lewat':'')+'" style="height:'+(x.akt/mx*100)+'%"></span></span>'
+        +'<span class="lb">'+x.bl+'</span></div>';
+    }).join('')+'</div><div class="dtgar"></div></div>'
+    +'<div class="dlgd"><span><i style="background:var(--cream2)"></i>Budget disepakati</span>'
+    +'<span><i style="background:var(--gold)"></i>Aktual terpakai</span>'
+    +'<span><i style="background:var(--red)"></i>Aktual lewat budget</span></div></div>';
+}
+function dbTabelHtml(){
+  const br=dbPerBrand();
+  if(!br.length) return '';
+  const t=br.reduce((a,b)=>({ag:a.ag+b.agenda,se:a.se+b.selesai,ja:a.ja+b.jalan,
+    te:a.te+b.telat,bu:a.bu+b.budget,pa:a.pa+b.pakai,us:a.us+b.usul}),
+    {ag:0,se:0,ja:0,te:0,bu:0,pa:0,us:0});
+  return '<div class="dktu dtbb"><table class="dtb"><thead><tr><th>Brand</th><th>PIC</th>'
+    +'<th class="r">Agenda</th><th class="r">Selesai</th><th class="r">Jalan</th>'
+    +'<th class="r">Telat</th><th class="r">Budget</th><th class="r">Terpakai</th>'
+    +'<th class="r">Serapan</th><th class="r">Usulan</th></tr></thead><tbody>'
+    +br.map(b=>{
+      const p=dbP(b.pakai,b.budget);
+      return '<tr class="klik" data-dfbrand="'+bpEsc(b.nama)+'">'
+        +'<td><span class="bn"><i style="background:'+dbW(b.nama)+'"></i>'+bpEsc(b.nama)+'</span></td>'
+        +'<td>'+(b.picUtama?bpEsc(b.picUtama):'<span style="color:var(--text3)">\u2014</span>')+'</td>'
+        +'<td class="r dnum">'+b.agenda+'</td><td class="r dnum">'+b.selesai+'</td>'
+        +'<td class="r dnum">'+b.jalan+'</td>'
+        +'<td class="r dnum">'+(b.telat?('<b style="color:var(--red)">'+b.telat+'</b>'):'0')+'</td>'
+        +'<td class="r dnum">'+(b.budget?ag3Pendek(b.budget):'\u2014')+'</td>'
+        +'<td class="r dnum">'+(b.pakai?ag3Pendek(b.pakai):'\u2014')+'</td>'
+        +'<td class="r">'+(b.budget?('<span class="mini'+(p>100?' lewat':'')+'"><span style="width:'
+          +Math.min(100,p)+'%"></span></span> <span class="dnum" style="font-size:11.5px'
+          +(p>100?';color:var(--red);font-weight:700':'')+'">'+p+'%</span>')
+          :'<span class="dnum" style="color:var(--text3)">\u2014</span>')+'</td>'
+        +'<td class="r dnum">'+(b.usul?ag3Pendek(b.usul):'\u2014')+'</td></tr>';
+    }).join('')
+    +'<tr style="background:var(--cream)"><td><b>Semua brand</b></td><td></td>'
+    +'<td class="r dnum"><b>'+t.ag+'</b></td><td class="r dnum"><b>'+t.se+'</b></td>'
+    +'<td class="r dnum"><b>'+t.ja+'</b></td><td class="r dnum"><b>'+t.te+'</b></td>'
+    +'<td class="r dnum"><b>'+(t.bu?ag3Pendek(t.bu):'\u2014')+'</b></td>'
+    +'<td class="r dnum"><b>'+(t.pa?ag3Pendek(t.pa):'\u2014')+'</b></td>'
+    +'<td class="r dnum"><b>'+(t.bu?dbP(t.pa,t.bu)+'%':'\u2014')+'</b></td>'
+    +'<td class="r dnum"><b>'+(t.us?ag3Pendek(t.us):'\u2014')+'</b></td></tr>'
+    +'</tbody></table></div>';
+}
+/* Dua minggu ke depan, lintas brand. Hari pertama memikul semua yang
+   sudah lewat supaya tidak ada yang hilang dari pandangan. */
+function dbGarisWaktuHtml(){
+  const h0=new Date(); h0.setHours(0,0,0,0);
+  const hidup=((agendaData&&agendaData.detail)||[])
+    .filter(d=>d.status!=='Selesai'&&d.status!=='Batal');
+  const telat=hidup.filter(d=>d.sisaHari!==null&&d.sisaHari<0).length;
+  let sel='';
+  for(let i=0;i<14;i++){
+    const t=new Date(h0); t.setDate(t.getDate()+i);
+    const n=hidup.filter(d=>d.sisaHari===i).length+(i===0?telat:0);
+    const akhir=t.getDay()===0||t.getDay()===6, adaTelat=(i===0&&telat>0);
+    sel+='<div class="dgwh'+(i===0?' kini':'')+(akhir?' libur':'')+'" data-dtip="<b>'
+      +DB_HARI[t.getDay()]+', '+t.getDate()+' '+DB_BL3[t.getMonth()]+'</b><br>'
+      +(n?(n+' pekerjaan'+(adaTelat?('<br>'+telat+' di antaranya sudah lewat'):''))
+         :'tidak ada yang jatuh tempo')+'">'
+      +'<div class="hr">'+DB_HARI[t.getDay()]+'</div><div class="tg">'+t.getDate()+'</div>'
+      +(n?('<span class="dot'+(adaTelat?' telat':(n>=5?' byk':''))+'"></span>'):'')
+      +'<div class="jm dnum">'+(n||'\u00b7')+'</div></div>';
+  }
+  return '<div class="dktu"><div class="dgw">'+sel+'</div></div>';
+}
+
+function dbRingkasHtml(){
+  const pend=usulanPending();
+  return '<div id="dbBox">'+dbKpiHtml()
+    +'<div class="dkisi" style="margin-top:14px">'
+      +'<div><div class="djd" style="margin-top:8px">Menunggu keputusan kamu'
+        +'<span class="n'+(pend.length?' urgent':'')+'">'+pend.length+'</span></div>'
+        +dbKeputusanHtml()+'</div>'
+      +'<div><div class="djd" style="margin-top:8px">Yang meleset'
+        +'<span class="n">'+dbMeleset().length+'</span><span class="sp"></span>'
+        +'<span class="kecil">pengecualian saja</span></div>'+dbMelesetHtml()+'</div></div>'
+    +'<div class="dkisi">'
+      +'<div><div class="djd">Belanja per brand<span class="sp"></span>'
+        +'<span class="kecil">garis tegak = budget</span></div>'+dbMeterHtml()+'</div>'
+      +'<div><div class="djd">Belanja per jenis agenda</div>'+dbJenisHtml()+'</div></div>'
+    +(dbTrenHtml()?('<div class="djd">Budget vs aktual per bulan</div>'+dbTrenHtml()):'')
+    +'<div class="djd">Empat brand, rinci</div>'+dbTabelHtml()
+    +'<div class="djd">Dua minggu ke depan<span class="sp"></span>'
+      +'<span class="kecil">jumlah pekerjaan yang jatuh tempo</span></div>'+dbGarisWaktuHtml()
+    +'</div>';
+}
+function dbWire(){
+  const b=document.getElementById('dbBox'); if(!b) return;
+  // Setujui / Tolak memakai jalur yang sama dengan tab Finance.
+  b.querySelectorAll('[data-dsetuju],[data-dtolak]').forEach(x=>x.onclick=()=>{
+    b.querySelectorAll('.dbtn').forEach(y=>y.disabled=true);
+    budgetDecision(x.dataset.b, x.dataset.c, x.dataset.y,
+      x.hasAttribute('data-dsetuju')?'approve':'reject');
+  });
+  // Klik brand -> saring agenda ke brand itu, bukan pindah halaman.
+  b.querySelectorAll('[data-dfbrand]').forEach(x=>x.onclick=()=>{
+    agendaFilt.brand=x.dataset.dfbrand; renderAgenda();
+    const t=document.querySelector('.toolbar'); if(t) t.scrollIntoView({block:'start'});
+  });
+  // Klik baris pengecualian -> buka laci kartunya di Papan.
+  b.querySelectorAll('[data-dkartu]').forEach(x=>x.onclick=()=>{
+    agendaFilt.brand=x.dataset.dbrand; agendaFilt.bulan='(Semua)'; agendaFilt.status='(Semua)';
+    agView='papan'; renderAgenda();
+    const i=(bpData||[]).findIndex(c=>String(c.id)===String(x.dataset.dkartu)
+      && String(c.brand)===String(x.dataset.dbrand));
+    if(i>=0 && typeof bpOpenCard==='function') bpOpenCard(i);
+  });
+  dbTipPasang(b);
+}
+function dbTipPasang(akar){
+  let t=document.getElementById('dtip');
+  if(!t){ t=document.createElement('div'); t.id='dtip'; t.setAttribute('role','status');
+          document.body.appendChild(t);
+          addEventListener('scroll',()=>t.classList.remove('on'),{passive:true}); }
+  akar.querySelectorAll('[data-dtip]').forEach(el=>{
+    el.addEventListener('mouseenter',()=>{ t.innerHTML=el.dataset.dtip; t.classList.add('on'); });
+    el.addEventListener('mousemove',e=>{
+      const r=t.getBoundingClientRect();
+      let x=e.clientX+14, y=e.clientY-r.height-10;
+      if(x+r.width>innerWidth-8) x=e.clientX-r.width-14;
+      if(y<8) y=e.clientY+18;
+      t.style.left=x+'px'; t.style.top=y+'px';
+    });
+    el.addEventListener('mouseleave',()=>t.classList.remove('on'));
+  });
+}
+
 function renderAgenda(){
   const D = agendaData, f = agendaFilt;
-  const cards = D.summary.map(b => `
-    <div class="bcard"><h3>${b.brand}</h3>
-      <div class="big">${b.total}</div><div class="biglbl">Total Agenda</div>
-      <div class="statrow">
-        <span class="chip month">📅 ${b.bulanIni}</span>
-        <span class="chip done">✓ ${b.done}</span>
-        <span class="chip prog">◐ ${b.onProgress}</span>
-        <span class="chip plan">○ ${b.planned}</span>
-      </div></div>`).join('');
   const brandOpts = ['(Semua)'].concat(D.summary.map(b=>b.brand));
   const bulanSet = ['(Semua)'].concat([...new Set(D.detail.map(d=>d.bulan).filter(Boolean))].sort((a,b)=>MONTHS.indexOf(a)-MONTHS.indexOf(b)));
   const STATUS_ORDER = ['Belum mulai','Sedang jalan','Selesai','Batal'];
@@ -669,9 +1155,8 @@ function renderAgenda(){
   let rows = D.detail.filter(d =>
     (f.brand==='(Semua)'||d.brand===f.brand)&&(f.bulan==='(Semua)'||d.bulan===f.bulan)&&(f.status==='(Semua)'||statusLabel(d.status)===f.status));
   $('#content').innerHTML = `
-    <div class="section-title">📊 Summary Pencapaian</div>
-    <div class="brandgrid">${cards}</div>
-    <div class="section-title">📑 Checklist &amp; Deadline</div>
+    ${dbRingkasHtml()}
+    <div class="section-title" style="margin-top:26px">📑 Checklist &amp; Deadline</div>
     <div class="toolbar">
       <span class="lbl">Brand</span><select id="fBrand">${opt(brandOpts,f.brand)}</select>
       <span class="lbl">Bulan</span><select id="fBulan">${opt(bulanSet,f.bulan)}</select>
@@ -691,6 +1176,7 @@ function renderAgenda(){
   $('#agV0').onclick=()=>{agView='horison';renderAgenda();};
   $('#agV2').onclick=()=>{agView='linimasa';renderAgenda();};
   $('#agTabPapan').onclick=()=>{agView='papan';renderAgenda();};
+  dbWire();
   if(agView==='papan') wireAgendaPapanBOD();
   else if(agView==='linimasa') wireAgenda3LinimasaBOD();
   else wireAgendaHorisonBOD();
@@ -1137,10 +1623,13 @@ const BP_KAT2=[{kode:'MKT',label:'Marketing'},{kode:'SLS',label:'Sales'},{kode:'
 // Usulan budget & lampiran berkunci id kartu; yang terbaca orang tetap judulnya.
 function bpJudulDariId(id){
   const t=String(id||'');
-  if(!/^K[A-Z0-9]{8}$/.test(t)) return t;
+  if(!t) return t;
+  // Dicari dulu, baru bentuk idnya dipakai sebagai cadangan. Dulu kebalikannya:
+  // penjaga /^K[A-Z0-9]{8}$/ menolak id yang bentuknya lain, jadi yang tampil
+  // ke orang tetap id mentah padahal kartunya ada.
   const semua=((agendaData&&agendaData.kartu)||[]).concat((agendaData&&agendaData.arsip)||[]);
   const k=semua.find(x=>String(x.id)===t);
-  return k?k.judul:t;
+  return (k&&k.judul)?k.judul:t;
 }
 function bpChipKode(kode, kecil){
   const k=String(kode||'').trim().toUpperCase();
@@ -2700,22 +3189,28 @@ function renderFinance(){
 // BOD approve/reject usulan Budget → reload finance.
 async function budgetDecision(brand, card, year, decision){
   let note='';
+  // card itu id kartu — yang ditanyakan ke orang harus judulnya.
+  const nama=bpJudulDariId(card)||card;
   if(decision==='reject'){ note=prompt('Alasan menolak (opsional):')||''; }
-  else if(!confirm('Approve budget untuk "'+card+'" ('+brand+')?')) return;
+  else if(!confirm('Approve budget untuk "'+nama+'" ('+brand+')?')) return;
   try{
     const r=await fetch(APPS_SCRIPT_URL,{method:'POST',body:JSON.stringify({
       type:'budgetDecision', password:BOD_PW, brand:brand, card:card, year:Number(year), decision:decision, note:note })});
     const j=await r.json();
     if(!j.success){ alert('Gagal: '+(j.error||'')); return; }
     const d=await (await fetch(APPS_SCRIPT_URL+'?action=getFinanceAll'+PW())).json();
-    if(d.success){ finData=d; renderFinance(); }
+    if(d.success) finData=d;
     // agendaData ikut dimuat ulang supaya penanda di Papan tidak tertinggal.
     try{ const a=await (await fetch(APPS_SCRIPT_URL+'?action=getAgendaHub'+PW())).json();
          if(a.success){ agendaData=hubSiapkanBOD(a); bpData=null; bpSig=null; } }catch(_){}
     renderTabs(); tampilkanNotifBOD();
+    // Dipanggil dari tab Finance maupun dari ringkas BOD — gambar ulang yang
+    // sedang dilihat, bukan selalu Finance.
+    const tabKini=TABS.find(t=>t.id===active);
+    if(tabKini && tabKini.type==='agenda') renderAgenda(); else renderFinance();
     alert(decision==='approve'
-      ? '✅ Budget "'+card+'" ('+brand+') di-approve — langsung dipakai di laporan.'
-      : '✗ Usulan budget "'+card+'" ('+brand+') ditolak.');
+      ? '✅ Budget "'+nama+'" ('+brand+') di-approve — langsung dipakai di laporan.'
+      : '✗ Usulan budget "'+nama+'" ('+brand+') ditolak.');
   }catch(e){ alert('Gagal terhubung ke server.'); }
 }
 
