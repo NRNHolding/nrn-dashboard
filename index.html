@@ -822,7 +822,9 @@ function statusPill(st){
   return '<span class="pill plan">'+L+'</span>';
 }
 
-let agView='horison';          // 'papan' | 'timeline'
+// Papan yang terbuka saat masuk — ia tab pertama sekarang, dan tab pertama
+// yang tidak menyala saat halaman dibuka terbaca seperti salah gambar.
+let agView='papan';            // 'papan' | 'horison' | 'linimasa'
 
 /* ══════ Papan Keputusan (ringkas BOD) ════════════════════════════
    Diturunkan dari agendaData — tidak ada angka yang disimpan terpisah,
@@ -1184,9 +1186,9 @@ function renderAgenda(){
       <span class="lbl">Bulan</span><select id="fBulan">${opt(bulanSet,f.bulan)}</select>
       <span class="lbl">Status</span><select id="fStatus">${opt(statusOpts,f.status)}</select>
       <span style="flex:1"></span>
-      <button class="tab ${agView==='horison'?'on':''}" id="agV0">⏱ Garis Waktu</button>
-      <button class="tab ${agView==='linimasa'?'on':''}" id="agV2">📈 Linimasa</button>
       <button class="tab ${agView==='papan'?'on':''}" id="agTabPapan">🗂 Papan</button>
+      <button class="tab ${agView==='horison'?'on':''}" id="agV0">⏱ Timeline</button>
+      <button class="tab ${agView==='linimasa'?'on':''}" id="agV2">📈 Linimasa</button>
     </div>
     ${bpRiwHtml()}
     ${agView==='linimasa' ? renderAgenda3LinimasaBOD()
@@ -1551,22 +1553,39 @@ function bpKatChip(card, kecil){
 function bpJudul(card){ return bpKat(card).bersih; }
 
 // ── Nominal rupiah: dikelompokkan sambil diketik ─────────────
+function bpRpNilai(v){ v=Number(v)||0; return v?('Rp '+fmtNum(v)):''; }
+// Jalan pintas "1,5jt" cuma berlaku saat DITEMPEL, tidak saat diketik — supaya
+// di HP yang muncul tetap papan angka saja. Sama seperti app Agenda.
+const BP_TEMPEL=/^[0-9][0-9.,]*\s*(jt|juta|rb|ribu|k|m|miliar|milyar)$/i;
 function bpRpWire(inp, sesudah){
   if(!inp || inp.dataset.rpwire) return;
   inp.dataset.rpwire='1';
   inp.setAttribute('inputmode','numeric');
+  // pattern bikin iOS memunculkan papan angka, bukan papan huruf. inputmode
+  // saja tidak cukup di sana.
+  inp.setAttribute('pattern','[0-9]*');
   inp.oninput=function(){
-    if(/[^0-9. ]/.test(inp.value)){ if(sesudah) sesudah(bpRp(inp.value)); return; }
+    const kasar=inp.value.replace(/^\s*rp\.?\s*/i,'');
+    if(BP_TEMPEL.test(kasar)){
+      const v=bpRp(kasar);
+      inp.value=bpRpNilai(v);
+      try{ inp.setSelectionRange(inp.value.length, inp.value.length); }catch(_){}
+      if(sesudah) sesudah(v);
+      return;
+    }
+    // Huruf dibuang betulan, bukan dibiarkan lalu keluar lebih awal seperti
+    // dulu — yang bikin ketikan "13e" tetap terlihat "13e" di layar.
     const pos=inp.selectionStart||0, pjg=inp.value.length;
     const d=inp.value.replace(/[^0-9]/g,'');
-    inp.value=d?Number(d).toLocaleString('id-ID'):'';
-    const t=Math.max(0, pos + (inp.value.length-pjg));
+    inp.value=d?('Rp '+Number(d).toLocaleString('id-ID')):'';
+    // Caret tidak boleh masuk ke dalam "Rp ", jadi dikunci minimal di 3.
+    const t=inp.value?Math.max(3, pos + (inp.value.length-pjg)):0;
     try{ inp.setSelectionRange(t,t); }catch(_){}
     if(sesudah) sesudah(bpRp(inp.value));
   };
   inp.onblur=function(){
     const v=bpRp(inp.value);
-    inp.value=v?fmtNum(v):'';
+    inp.value=bpRpNilai(v);
     if(sesudah) sesudah(v);
   };
 }
@@ -1775,7 +1794,10 @@ function bpSisa(iso){
   return Math.round((new Date(p[0],p[1]-1,p[2])-t)/86400000);
 }
 function bpRp(s){
-  const t=String(s||'').trim(); if(!t) return 0;
+  // Awalan "Rp" dibuang lebih dulu. Sejak kolom uang menampilkan "Rp 1,5jt",
+  // pola satuan di bawah tidak akan cocok selama awalan itu masih menempel,
+  // dan nilainya jatuh ke baris terakhir — terbaca 15, bukan 1.500.000.
+  const t=String(s||'').replace(/^\s*rp\.?\s*/i,'').trim(); if(!t) return 0;
   const m=t.match(/^([0-9][0-9.,]*)\s*(jt|juta|rb|ribu|k|miliar|milyar|m)?$/i);
   if(m && m[2]){
     const mult={jt:1e6,juta:1e6,rb:1e3,ribu:1e3,k:1e3,m:1e9,miliar:1e9,milyar:1e9}[m[2].toLowerCase()]||1;
@@ -1921,7 +1943,7 @@ function bpRowHtml(r,idx){
     +'<input class="ps" value="'+bpEsc(r.sub)+'" placeholder="Nama subtask"'
     +'>'
     +'<input class="pd" type="date" value="'+bpEsc(r.dl)+'">'
-    +'<input class="pn" value="'+(Number(r.nom)>0?fmtNum(r.nom):'')+'" placeholder="0">'
+    +'<input class="pn" value="'+bpRpNilai(r.nom)+'" placeholder="Rp 0">'
     +'<select class="pst">'+BP_ST.map(o=>'<option value="'+o+'"'+(o===r.st?' selected':'')+'>'+o+'</option>').join('')+'</select>'
     +'<button class="del" data-bpdel="'+idx+'" title="Hapus baris">&times;</button></div>'
     +'<div class="cat"><span class="ic">📝</span>'
@@ -1986,9 +2008,9 @@ function bpDrawHtml(c){
 function bpAktHtml(c){
   return '<div class="bpsec"><div class="l">Anggaran</div>'
     +'<div class="bpag"><label>Budget disepakati'
-    +'<input id="bpBud" class="agn" style="width:170px" value="'+(Number(c.bud)>0?fmtNum(c.bud):'')+'" placeholder="0"></label>'
+    +'<input id="bpBud" class="agn" style="width:170px" value="'+bpRpNilai(c.bud)+'" placeholder="Rp 0"></label>'
     +'<label>Aktual terpakai'
-    +'<input id="bpAkt" class="agn" style="width:150px" value="'+(Number(c.akt)>0?fmtNum(c.akt):'')+'" placeholder="0"></label></div>'
+    +'<input id="bpAkt" class="agn" style="width:150px" value="'+bpRpNilai(c.akt)+'" placeholder="Rp 0"></label></div>'
     +'<div class="muted" id="bpAktMeter" style="font-size:11.5px;margin-top:6px"></div></div>';
 }
 function bpMeterHtml(c){
@@ -2160,8 +2182,9 @@ function bpWireDraw(c){
   h.onclick=e=>{ if(e.target.closest('[data-bpclose]')) bpClose(); };
   $('#bpMon').onchange=e=>{ bpGeser(c,e.target.value); bpOpenCard(bpSel); };
   bpAktSync(c);
-  $('#bpAkt').onblur=e=>{ const v=bpRp(e.target.value); c.akt=v;
-    e.target.value=v?fmtNum(v):''; bpAktSync(c); bpDock(); };
+  // Dulu punya onblur sendiri, jadi huruf baru dibersihkan setelah pindah
+  // fokus. Lewat bpRpWire ia ikut aturan yang sama dengan kolom uang lain.
+  bpRpWire($('#bpAkt'), v=>{ c.akt=v; bpAktSync(c); bpDock(); });
   bpAgSync(c);
   h.querySelectorAll('[data-ag]').forEach(function(inp){
     inp.oninput=function(e){
