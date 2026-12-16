@@ -516,15 +516,27 @@ table thead th{cursor:pointer;user-select:none}.sort-ind{opacity:.55;font-size:.
   vertical-align:-1px;font-style:normal}
 
 /* tabel */
-.dtbb{overflow-x:auto;-webkit-overflow-scrolling:touch;
-  background-image:linear-gradient(to right,var(--white),rgba(255,255,255,0) 14px),
-    linear-gradient(to left,var(--white),rgba(255,255,255,0) 14px),
-    linear-gradient(to right,rgba(16,20,24,.09),rgba(16,20,24,0) 9px),
-    linear-gradient(to left,rgba(16,20,24,.09),rgba(16,20,24,0) 9px);
+.dtbb{overflow-x:auto;-webkit-overflow-scrolling:touch}
+/* Tiga tempat bisa digeser mendatar dan scrollbarnya tidak kelihatan: baris
+   tab utama di HP, tabel "Empat brand, rinci", dan linimasa (tabelnya
+   min-width 700px jadi hampir selalu lebih lebar dari layar). Tanpa tanda,
+   isinya cuma terlihat terpotong di tengah - batang linimasa paling parah
+   karena terpotong di tengah bentuknya. Bayangan tepi ini muncul sendiri
+   selama masih ada yang tersembunyi dan hilang begitu digeser mentok, lewat
+   background-attachment local+scroll, tanpa JavaScript. Lapisan penutup
+   memakai --tepi supaya tiap tempat menyatu dengan latarnya sendiri. */
+.dtbb,.lin,.tabs{
+  --tepi:var(--white);
+  background-image:linear-gradient(to right,var(--tepi),rgba(255,255,255,0) 15px),
+    linear-gradient(to left,var(--tepi),rgba(255,255,255,0) 15px),
+    linear-gradient(to right,rgba(16,20,24,.10),rgba(16,20,24,0) 10px),
+    linear-gradient(to left,rgba(16,20,24,.10),rgba(16,20,24,0) 10px);
   background-position:0 0,100% 0,0 0,100% 0;
   background-repeat:no-repeat;
-  background-size:22px 100%,22px 100%,11px 100%,11px 100%;
-  background-attachment:local,local,scroll,scroll}
+  background-size:23px 100%,23px 100%,12px 100%,12px 100%;
+  background-attachment:local,local,scroll,scroll;
+  background-clip:padding-box}
+.lin{background-color:var(--white)}
 .dtb{width:100%;border-collapse:collapse;font-size:13px}
 .dtb th{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);
   text-align:left;padding:10px 12px;border-bottom:1px solid var(--cream2);font-weight:700;white-space:nowrap}
@@ -647,20 +659,9 @@ table thead th{cursor:pointer;user-select:none}.sort-ind{opacity:.55;font-size:.
      Dijadikan satu baris yang digeser mendatar. */
   .tabs{ flex-wrap:nowrap; overflow-x:auto; gap:2px; margin-top:10px;
          scrollbar-width:none; -webkit-overflow-scrolling:touch;
-         /* Scrollbarnya sengaja disembunyikan, tapi tanpa tanda apa pun orang
-            tidak tahu baris ini bisa digeser - di 375px tab terakhir terpotong
-            di tengah kata. Bayangan tepi ini muncul sendiri selama masih ada
-            tab tersembunyi dan hilang begitu digeser mentok, lewat
-            background-attachment local+scroll. Lapisan hijau di depan memakai
-            warna header supaya menyatu. */
-         background-image:linear-gradient(to right,var(--green),rgba(13,58,61,0) 16px),
-           linear-gradient(to left,var(--green),rgba(13,58,61,0) 16px),
-           linear-gradient(to right,rgba(0,0,0,.30),rgba(0,0,0,0) 11px),
-           linear-gradient(to left,rgba(0,0,0,.30),rgba(0,0,0,0) 11px);
-         background-position:0 0,100% 0,0 0,100% 0;
-         background-repeat:no-repeat;
-         background-size:24px 100%,24px 100%,13px 100%,13px 100%;
-         background-attachment:local,local,scroll,scroll; }
+         /* Latar di sini hijau header, bukan putih. Aturan bayangannya
+            sendiri ada di .dtbb,.lin,.tabs di atas. */
+         --tepi:var(--green); }
   .tabs::-webkit-scrollbar{ display:none; }
   /* 30px kiri-kanan memakan 60px dari 375px. Dikecilkan supaya tab dan isi
      halaman sama-sama dapat ruang. */
