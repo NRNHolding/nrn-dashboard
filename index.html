@@ -538,6 +538,10 @@ table thead th{cursor:pointer;user-select:none}.sort-ind{opacity:.55;font-size:.
   background-attachment:local,local,scroll,scroll;
   background-clip:padding-box}
 .lin{background-color:var(--white)}
+/* Baris tab duduk di atas header hijau, di lebar berapa pun. Lapisan penutup
+   selalu digambar, juga ketika barisnya tidak perlu digeser, jadi warnanya
+   tidak boleh ikut putih dari aturan bersama di atas. */
+.tabs{--tepi:var(--green);--tepi2:rgba(0,0,0,.42)}
 .dtb{width:100%;border-collapse:collapse;font-size:13px}
 .dtb th{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);
   text-align:left;padding:10px 12px;border-bottom:1px solid var(--cream2);font-weight:700;white-space:nowrap}
@@ -660,9 +664,7 @@ table thead th{cursor:pointer;user-select:none}.sort-ind{opacity:.55;font-size:.
      Dijadikan satu baris yang digeser mendatar. */
   .tabs{ flex-wrap:nowrap; overflow-x:auto; gap:2px; margin-top:10px;
          scrollbar-width:none; -webkit-overflow-scrolling:touch;
-         /* Latar di sini hijau header, bukan putih. Aturan bayangannya
-            sendiri ada di .dtbb,.lin,.tabs di atas. */
-         --tepi:var(--green); --tepi2:rgba(0,0,0,.42); }
+         }
   .tabs::-webkit-scrollbar{ display:none; }
   /* 30px kiri-kanan memakan 60px dari 375px. Dikecilkan supaya tab dan isi
      halaman sama-sama dapat ruang. */
