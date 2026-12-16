@@ -550,6 +550,41 @@ table thead th{cursor:pointer;user-select:none}.sort-ind{opacity:.55;font-size:.
 #dtip.on{opacity:1}
 #dtip b{color:var(--gold2)}
 
+/* Tab Sales Pipeline. Semua kelas berawalan sp- supaya tidak bertabrakan
+   dengan .nm dan kawan-kawan yang sudah dipakai tabel lain di berkas ini. */
+.sp-bad{color:var(--red);font-weight:700}
+.spb{background:var(--white);border:1px solid var(--cream2);border-radius:12px;
+  padding:13px 15px;box-shadow:var(--shadow);margin-bottom:11px}
+.spbh{font-size:13px;font-weight:700;color:var(--text);margin-bottom:9px}
+.spbh .spdr{font-weight:400;color:var(--text3);font-size:11.5px}
+.splink{font-weight:400;font-size:11px;color:var(--green3);text-decoration:none;margin-left:6px}
+.splink:hover{text-decoration:underline}
+.spc{display:flex;flex-direction:column;gap:5px}
+.spcr{display:grid;grid-template-columns:118px 1fr auto;gap:9px;align-items:center;font-size:11.5px}
+.spcr .spnm{color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spcr .spba{height:6px;border-radius:3px;background:var(--cream3);overflow:hidden}
+.spcr .spba i{display:block;height:100%;border-radius:3px;background:var(--green3)}
+.spcr .spvl{white-space:nowrap;color:var(--text);font-variant-numeric:tabular-nums}
+.spcr .spdr{color:var(--text3)}
+.spkaki{margin-top:9px;font-size:11px;color:var(--text3)}
+.spkaki b{color:var(--text2)}
+.sppic{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.sppill{font-size:11px;color:var(--text2);background:var(--cream);border:1px solid var(--cream2);
+  border-radius:999px;padding:3px 9px;white-space:nowrap}
+
+/* Saringan brand: tombol, bukan dropdown. Pilihannya sedikit dan tetap,
+   jadi semuanya layak terlihat sekaligus — beda dengan Bulan & Status yang
+   daftarnya tumbuh mengikuti data, dan itu sebabnya keduanya tetap dropdown. */
+.fgrp{display:inline-flex;align-items:center;gap:7px}
+.fbg{display:inline-flex;flex-wrap:wrap;gap:3px}
+.fb{font-family:inherit;font-size:11.5px;padding:5px 11px;border-radius:999px;cursor:pointer;
+  border:1px solid var(--cream2);background:var(--white);color:var(--text2);white-space:nowrap}
+.fb:hover{border-color:var(--green3);color:var(--text)}
+.fb.on{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
+.fb:focus-visible{outline:2px solid var(--green3);outline-offset:1px}
+@media (max-width:760px){
+  .fgrpb{ flex-direction:column; align-items:flex-start; gap:5px; }
+}
 @media (pointer: coarse){
   .bprow .g1{ grid-template-columns:26px 152px 110px 1fr 30px; }
   .bprow .g1 .grip{ font-size:17px; min-height:40px; }
@@ -557,6 +592,7 @@ table thead th{cursor:pointer;user-select:none}.sort-ind{opacity:.55;font-size:.
   .toolbar select{ height:44px; font-size:16px; padding:0 11px; }
   .btn{ height:44px; font-size:14px; padding:0 16px; }
   .toolbar .tab, .bpdraw .tab, .bpchips .tab, .hplist .tab, .riw .tab{ padding:11px 16px; }
+  .fb{ padding:10px 14px; font-size:13px; min-height:40px; }
   .pnote{ font-size:16px; padding:11px 12px; }
   .lampgrid{ grid-template-columns:repeat(auto-fill,minmax(118px,1fr)); }
   .katchip{ font-size:10.5px; padding:3px 8px; }
@@ -636,6 +672,7 @@ const MONTHS = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustu
 // utuh — tinggal tambah barisnya di sini kalau mau dimunculkan lagi.
 const TABS = [
   { id:'agenda',    label:'📌 Agenda Overview', type:'agenda' },
+  { id:'sales',     label:'💼 Sales Pipeline', type:'sales' },
   { id:'laporan',   label:'📄 Laporan',         type:'laporan' },
 ];
 const BR = ['Revolt Industry','Radja Leather','Rove Gifts','Winddam ID'];
@@ -758,6 +795,19 @@ async function load(force){
       if(!finData.success) throw new Error(finData.error);
       $('#subInfo').textContent = 'Penggunaan agency';
       renderAgency();
+    } else if(tab.type==='sales'){
+      // Memakai spCache yang sama dengan Laporan: membuka tab ini setelah
+      // Laporan (bulan sama) tidak menambah panggilan ke app Sales Pipeline.
+      const now=new Date();
+      const ym=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+      spTabBulan={ym};
+      if(force) delete spCache[ym];
+      if(!spCache[ym]){
+        try{ spCache[ym]=await fetch(APPS_SCRIPT_URL+'?action=getSalesPipeline&month='+ym+PW()).then(r=>r.json()); }
+        catch(e){ spCache[ym]={success:false,error:'Gagal terhubung ke server.'}; }
+      }
+      $('#subInfo').textContent='Sales Pipeline · '+ym;
+      renderSales();
     } else if(tab.type==='laporan'){
       if(force) Object.keys(spCache).forEach(k=>delete spCache[k]);
       if(force || !agendaData){ const r = await fetch(APPS_SCRIPT_URL+'?action=getAgendaHub'+PW()); agendaData = hubSiapkanBOD(await r.json()); }
@@ -941,43 +991,6 @@ function dbKeputusanHtml(){
         +'" data-y="'+(o.year||new Date().getFullYear())+'">Setujui</button></div></div>';
   }).join('')+'</div>';
 }
-/* Pengecualian saja. Kalau semua beres, bagian ini memang pendek. */
-function dbMeleset(){
-  const out=[], det=(agendaData&&agendaData.detail)||[];
-  dbKartu().forEach(k=>{
-    const brand=String(k.brand||''), id=String(k.id||'');
-    const judul=String(k.judul||'');
-    const telat=det.filter(d=>d.idKartu===id&&d.brand===brand
-      &&d.status!=='Selesai'&&d.status!=='Batal'&&d.sisaHari!==null&&d.sisaHari<0);
-    if(telat.length){
-      const paling=Math.min.apply(null,telat.map(d=>d.sisaHari));
-      out.push({jenis:'telat',brand:brand,ag:judul,id:id,berat:100+(-paling),
-        ket:telat.length+' pekerjaan lewat',kanan:(-paling)+' hari'});
-    }
-    const bud=Number(k.budget)||0, akt=Number(k.aktual)||0;
-    if(bud>0&&akt>bud) out.push({jenis:'boros',brand:brand,ag:judul,id:id,
-      berat:50+dbP(akt-bud,bud),
-      ket:ag3Pendek(akt)+' dari '+ag3Pendek(bud),kanan:'lewat '+ag3Pendek(akt-bud)});
-    const umur=dbUmur(k.diubahAt);
-    const hidup=(k.subs||[]).some(s=>s.status!=='Selesai'&&s.status!=='Batal');
-    if(hidup&&umur!==null&&umur>=DB_DIAM) out.push({jenis:'diam',brand:brand,ag:judul,id:id,
-      berat:umur,ket:'tanpa perubahan',kanan:umur+' hari'});
-  });
-  return out.sort((a,b)=>b.berat-a.berat);
-}
-function dbMelesetHtml(){
-  const m=dbMeleset();
-  if(!m.length) return '<div class="dktu"><div class="dkosong"><b>Semua on track</b>'
-    +'Tidak ada yang lewat tenggat, lewat budget, atau mandek.</div></div>';
-  const L={telat:'Lewat tenggat',boros:'Lewat budget',diam:'Tidak bergerak'};
-  return '<div class="dktu">'+m.slice(0,10).map(x=>
-    '<button class="dmls" data-dkartu="'+bpEsc(x.id)+'" data-dbrand="'+bpEsc(x.brand)+'">'
-    +'<span class="tag '+x.jenis+'">'+L[x.jenis]+'</span>'
-    +'<span class="tx"><b>'+bpEsc(x.ag)+'</b> <span>\u00b7 '+bpEsc(x.brand)+' \u00b7 '+bpEsc(x.ket)+'</span></span>'
-    +'<span class="kn dnum">'+bpEsc(x.kanan)+'</span></button>').join('')
-  +(m.length>10?('<div class="dkosong" style="padding:10px">dan '+(m.length-10)
-    +' lagi, semuanya lebih ringan dari itu</div>'):'')+'</div>';
-}
 /* Meter per brand: tiap baris punya batasnya sendiri, garis tegak = budget. */
 function dbMeterHtml(){
   const br=dbPerBrand().filter(b=>b.budget>0||b.pakai>0);
@@ -1116,10 +1129,7 @@ function dbRingkasHtml(){
     +'<div class="dkisi" style="margin-top:14px">'
       +'<div><div class="djd" style="margin-top:8px">Menunggu keputusan kamu'
         +'<span class="n'+(pend.length?' urgent':'')+'">'+pend.length+'</span></div>'
-        +dbKeputusanHtml()+'</div>'
-      +'<div><div class="djd" style="margin-top:8px">Yang meleset'
-        +'<span class="n">'+dbMeleset().length+'</span><span class="sp"></span>'
-        +'<span class="kecil">pengecualian saja</span></div>'+dbMelesetHtml()+'</div></div>'
+        +dbKeputusanHtml()+'</div></div>'
     +'<div class="dkisi">'
       +'<div><div class="djd">Belanja per brand<span class="sp"></span>'
         +'<span class="kecil">garis tegak = budget</span></div>'+dbMeterHtml()+'</div>'
@@ -1186,9 +1196,10 @@ function renderAgenda(){
     ${dbRingkasHtml()}
     <div class="section-title" style="margin-top:26px">📑 Checklist &amp; Deadline</div>
     <div class="toolbar">
-      <span class="lbl">Brand</span><select id="fBrand">${opt(brandOpts,f.brand)}</select>
-      <span class="lbl">Bulan</span><select id="fBulan">${opt(bulanSet,f.bulan)}</select>
-      <span class="lbl">Status</span><select id="fStatus">${opt(statusOpts,f.status)}</select>
+      <span class="fgrp fgrpb"><span class="lbl">Brand</span><span class="fbg">${brandOpts.map(v=>
+        `<button class="fb ${v===f.brand?'on':''}" data-fb="${bpEsc(v)}">${bpEsc(v)}</button>`).join('')}</span></span>
+      <span class="fgrp"><span class="lbl">Bulan</span><select id="fBulan">${opt(bulanSet,f.bulan)}</select></span>
+      <span class="fgrp"><span class="lbl">Status</span><select id="fStatus">${opt(statusOpts,f.status)}</select></span>
       <span style="flex:1"></span>
       <button class="tab ${agView==='horison'?'on':''}" id="agV0">⏱ Timeline</button>
       <button class="tab ${agView==='linimasa'?'on':''}" id="agV2">📈 Linimasa</button>
@@ -1197,7 +1208,8 @@ function renderAgenda(){
     ${agView==='linimasa' ? renderAgenda3LinimasaBOD()
     : agView==='papan'    ? renderAgendaPapanBOD(rows)
     : renderAgendaHorisonBOD()}`;
-  $('#fBrand').onchange=e=>{f.brand=e.target.value;renderAgenda();};
+  document.querySelectorAll('[data-fb]').forEach(b=>
+    b.onclick=()=>{ f.brand=b.dataset.fb; renderAgenda(); });
   $('#fBulan').onchange=e=>{f.bulan=e.target.value;renderAgenda();};
   $('#fStatus').onchange=e=>{f.status=e.target.value;renderAgenda();};
   $('#agV0').onclick=()=>{agView='horison';renderAgenda();};
@@ -3911,6 +3923,95 @@ function spPortfolioHtml(SP, month){
       <tbody>${rows}<tr><td colspan="1"><b>Total</b></td><td class="r num"><b>${T(b=>b.bulan.masuk)}</b></td><td class="r num"><b>${T(b=>b.bulan.deal)}</b></td><td class="r num"><b>${pc(T(b=>b.bulan.deal),T(b=>b.bulan.masuk))}</b></td><td class="r num"><b>${fmtRp(T(b=>b.bulan.nilaiDeal))}</b></td><td class="r num"><b>${T(b=>b.bulan.batalKohort)}</b></td><td class="r num"><b>${T(b=>b.bulan.selesai)}</b></td><td class="r num"><b>${T(b=>b.berjalan)}</b></td><td class="r num"><b>${fmtRp(T(b=>b.nilaiBerjalan))}</b></td><td class="r num"><b>${T(b=>b.macet)}</b></td></tr></tbody>
     </table></div>
     <div class="ins-foot">Brand yang memakai Sales Pipeline mencatat inquiry di sana; angka Inquiry, Konversi &amp; Pipeline mereka di tabel perbandingan atas juga dari sini. Inquiry masuk/Jadi deal/Batal = inquiry yang masuk di ${month} (deal = sudah sampai tahap di kolom Jadi deal: DP untuk template Rove, PO untuk template Radja). Selesai = ditutup di ${month}. Berjalan &amp; Macet = posisi hari ini.</div>`;
+}
+
+/* ====== TAB SALES PIPELINE (overview) ======
+   Sengaja memakai ringkasan yang SAMA dengan Laporan (fetchSalesBOD → spCache),
+   jadi membuka tab ini tidak menambah panggilan ke app Sales Pipeline kalau
+   Laporan sudah pernah dibuka bulan yang sama. Ringkasan itu mahal di sisi
+   sana (membuka spreadsheet tiap brand), dan hub menyimpannya 5 menit.
+
+   Hanya Rove & Radja yang benar-benar mencatat di Sales Pipeline. Brand lain
+   tetap ditampilkan barisnya dengan keterangan, bukan disembunyikan: kalau
+   dihilangkan, orang akan mengira angkanya nol, bukan tidak berlaku. */
+let spTabBulan = null;   // {bulan, tahun} yang sedang ditampilkan di tab ini
+
+function spKpi(L){
+  const ok = L.filter(b=>b.ok);
+  const T = k => ok.reduce((s,b)=>s+(Number(k(b))||0), 0);
+  const masuk=T(b=>b.bulan.masuk), deal=T(b=>b.bulan.deal);
+  const konv = masuk ? Math.round(deal/masuk*100) : null;
+  return '<div class="dkpi">'
+    +'<div class="dkp"><div class="l">Order berjalan</div>'
+      +'<div class="v dnum">'+T(b=>b.berjalan)+'</div>'
+      +'<div class="d">nilai <b class="dnum">'+ag3Pendek(T(b=>b.nilaiBerjalan))+'</b></div></div>'
+    +'<div class="dkp"><div class="l">Inquiry bulan ini</div>'
+      +'<div class="v dnum">'+masuk+'</div>'
+      +'<div class="d">'+ok.length+' brand memakai Sales Pipeline</div></div>'
+    +'<div class="dkp"><div class="l">Jadi deal</div>'
+      +'<div class="v dnum">'+deal+(konv===null?'':' <small>'+konv+'%</small>')+'</div>'
+      +'<div class="d">nilai <b class="dnum">'+ag3Pendek(T(b=>b.bulan.nilaiDeal))+'</b></div></div>'
+    +'<div class="dkp"><div class="l">Order macet</div>'
+      +'<div class="v dnum'+(T(b=>b.macet)?' sp-bad':'')+'">'+T(b=>b.macet)+'</div>'
+      +'<div class="d">'+T(b=>b.hubungiHariIni)+' klien perlu dihubungi</div></div>'
+    +'</div>';
+}
+
+/* Corong per tahap. Satu hue, panjang batang yang membedakan — empat warna
+   brand pernah gagal uji buta warna, jadi jangan diulang di sini. Angka selalu
+   ditulis sebagai teks supaya batang tidak jadi satu-satunya pembawa makna. */
+function spCorong(b){
+  const semua=b.perTahap||[];
+  // Tahap tertutup DIKELUARKAN dari corong. Kalau ikut, batang terpanjang
+  // gampang jadi "Batal" atau "Selesai" \u2014 yang justru bukan bagian dari
+  // aliran pipeline, dan membuat skala batang menyesatkan. Keduanya tetap
+  // dilaporkan, tapi sebagai angka di bawah, bukan sebagai batang.
+  const tutup=semua.filter(x=>/^(selesai|batal)$/i.test(x.tahap)&&x.jumlah);
+  const t=semua.filter(x=>x.jumlah&&!/^(selesai|batal)$/i.test(x.tahap));
+  const kaki=tutup.length?'<div class="spkaki">'+tutup.map(x=>escS(x.tahap)+' <b>'+x.jumlah+'</b>').join(' \u00b7 ')+'</div>':'';
+  if(!t.length) return '<div class="ins-foot">Tidak ada order di tahap berjalan.</div>'+kaki;
+  const mx=Math.max.apply(null,t.map(x=>x.jumlah))||1;
+  return '<div class="spc">'+t.map(x=>
+    '<div class="spcr"><span class="spnm">'+escS(x.tahap)+'</span>'
+    +'<span class="spba"><i style="width:'+Math.max(2,Math.round(x.jumlah/mx*100))+'%"></i></span>'
+    +'<span class="spvl"><b>'+x.jumlah+'</b>'+(x.nilai?' <span class="spdr">'+ag3Pendek(x.nilai)+'</span>':'')
+    +(x.macet?' <span class="sp-bad">\u26a0 '+x.macet+' macet</span>':'')+'</span></div>').join('')+'</div>'+kaki;
+}
+function spPerBrandHtml(L){
+  return L.map(b=>{
+    if(!b.ok) return '<div class="spb"><div class="spbh">'+escS(b.brand||b.name)
+      +'</div><div class="ins-foot">'+escS(b.error||'Belum bisa dibaca.')+'</div></div>';
+    const konv=b.bulan.masuk?Math.round(b.bulan.deal/b.bulan.masuk*100)+'%':'\u2014';
+    const pic=(b.perPic||[]).slice().sort((x,y)=>y.berjalan-x.berjalan);
+    return '<div class="spb"><div class="spbh">'+escS(b.brand)
+      +' <span class="spdr">'+b.berjalan+' berjalan \u00b7 '+ag3Pendek(b.nilaiBerjalan)
+      +' \u00b7 konversi '+konv+'</span>'
+      +(b.url?' <a class="splink" href="'+escS(b.url)+'" target="_blank" rel="noopener noreferrer">buka sheet \u2192</a>':'')
+      +'</div>'+spCorong(b)
+      +(pic.length?'<div class="sppic">'+pic.map(p=>'<span class="sppill">'+escS(p.pic)+' <b>'+p.berjalan+'</b>'
+        +(p.macet?' <span class="sp-bad">'+p.macet+' macet</span>':'')+'</span>').join('')+'</div>':'')
+      +'</div>';
+  }).join('');
+}
+
+function renderSales(){
+  const SP = spTabBulan ? spCache[spTabBulan.ym] : null;
+  const c = $('#content');
+  if(!SP || !SP.success){
+    c.innerHTML = '<div class="dkpi"></div><div class="section-title">\uD83D\uDCBC Sales Pipeline</div>'
+      + '<div class="ins-foot">'+escS((SP&&SP.error)||'Ringkasan belum bisa dimuat.')+'</div>'
+      + '<div class="ins-foot">App-nya ada di <a href="'+SALES_APP+'" target="_blank" rel="noopener noreferrer">'+SALES_APP+'</a>.</div>';
+    return;
+  }
+  const L = SP.bisnis||[];
+  const tanpa = BR.filter(x=>!L.some(b=>b.brand===x));
+  c.innerHTML = spKpi(L)
+    + '<div class="section-title">Per brand</div>'
+    + (L.length ? spPerBrandHtml(L) : '<div class="ins-foot">Belum ada brand yang tersambung.</div>')
+    + (tanpa.length ? '<div class="ins-foot">Tidak memakai Sales Pipeline: '+tanpa.map(escS).join(' \u00b7 ')
+        +' \u2014 inquiry mereka dicatat di tempat lain, jadi angkanya bukan nol melainkan tidak berlaku.</div>' : '')
+    + '<div class="ins-foot">Angka dibaca lewat hub dari app Sales Pipeline, disimpan 5 menit di sana. '
+    + 'Tekan Refresh untuk menarik ulang. <a href="'+SALES_APP+'" target="_blank" rel="noopener noreferrer">Buka app \u2192</a></div>';
 }
 
 function renderPortfolio(month, year, prevM, nextM, SP){
