@@ -559,8 +559,8 @@ table thead th{cursor:pointer;user-select:none}.sort-ind{opacity:.55;font-size:.
 .spbh .spdr{font-weight:400;color:var(--text3);font-size:11.5px}
 .splink{font-weight:400;font-size:11px;color:var(--green3);text-decoration:none;margin-left:6px}
 .splink:hover{text-decoration:underline}
-.spc{display:flex;flex-direction:column;gap:5px}
-.spcr{display:grid;grid-template-columns:118px 1fr auto;gap:9px;align-items:center;font-size:11.5px}
+.spc{display:grid;grid-template-columns:118px 1fr auto;gap:5px 9px;align-items:center;font-size:11.5px}
+.spcr{display:contents}
 .spcr .spnm{color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .spcr .spba{height:6px;border-radius:3px;background:var(--cream3);overflow:hidden}
 .spcr .spba i{display:block;height:100%;border-radius:3px;background:var(--green3)}
@@ -4021,6 +4021,8 @@ function spKpi(L){
   // dari hitungan konversi: kalau ikut, rasio portfolio naik karena bentuk datanya,
   // bukan karena closing-nya membaik. Jumlah ordernya tetap ikut di tile.
   const kv = ok.filter(b=>!b.konvTakBerlaku);
+  const luar = ok.filter(b=>b.konvTakBerlaku).map(b=>b.brand);
+  const takMacet = ok.filter(b=>b.macetTakTerhitung).map(b=>b.brand);
   const kvM = kv.reduce((t,b)=>t+(Number(b.bulan.masuk)||0), 0);
   const kvD = kv.reduce((t,b)=>t+(Number(b.bulan.deal)||0), 0);
   const konv = kvM ? Math.round(kvD/kvM*100) : null;
@@ -4032,11 +4034,15 @@ function spKpi(L){
       +'<div class="v dnum">'+masuk+'</div>'
       +'<div class="d">'+ok.length+' brand memakai Sales Pipeline</div></div>'
     +'<div class="dkp"><div class="l">Jadi deal</div>'
-      +'<div class="v dnum">'+deal+(konv===null?'':' <small>'+konv+'%</small>')+'</div>'
-      +'<div class="d">nilai <b class="dnum">'+ag3Pendek(T(b=>b.bulan.nilaiDeal))+'</b></div></div>'
+      +'<div class="v dnum">'+deal+'</div>'
+      +'<div class="d">nilai <b class="dnum">'+ag3Pendek(T(b=>b.bulan.nilaiDeal))+'</b>'
+        +(konv===null?'':' \u00b7 konversi '+konv+'%'+(luar.length?' tanpa '+luar.map(escS).join(', '):''))
+        +'</div></div>'
     +'<div class="dkp"><div class="l">Order macet</div>'
       +'<div class="v dnum'+(T(b=>b.macet)?' sp-bad':'')+'">'+T(b=>b.macet)+'</div>'
-      +'<div class="d">'+T(b=>b.hubungiHariIni)+' klien perlu dihubungi</div></div>'
+      +'<div class="d">'+T(b=>b.hubungiHariIni)+' klien perlu dihubungi'
+        +(takMacet.length?' \u00b7 '+takMacet.map(escS).join(', ')+' tidak terhitung':'')
+        +'</div></div>'
     +'</div>';
 }
 
