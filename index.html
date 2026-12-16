@@ -3923,7 +3923,8 @@ function spBrandHtml(SP, brand, month){
       ${pic.map(x=>`<tr><td>${escS(x.pic)}</td><td class="r num">${x.berjalan}</td><td class="r num"${red(x.macet)}>${x.macet||'—'}</td><td class="r num">${fmtRp(x.nilai)}</td></tr>`).join('')}
     </tbody></table></div>`:''}
     ${(b.alasanBatalTahunIni||[]).length?`<div class="ins-foot"><b>Alasan batal ${String(B.bulan||'').slice(0,4)}:</b> ${b.alasanBatalTahunIni.slice().sort((x,y)=>y.jumlah-x.jumlah).map(x=>escS(x.alasan)+' ('+x.jumlah+')').join(' · ')}</div>`:''}
-    <div class="ins-foot"><b>Inquiry masuk</b>, <b>Jadi deal</b> dan <b>Batal</b> = inquiry yang masuk di ${month}; jadi deal = sudah sampai tahap ${escS(b.dealDari)} atau sesudahnya. <b>Selesai</b> = order ditutup Selesai di ${month}. <b>Berjalan</b>, <b>Macet</b>, tabel tahap = posisi hari ini (${escS(b.today||'')}). Sumber: spreadsheet Pipeline &amp; CRM ${escS(brand)}; daftar inquiry hub tidak dipakai untuk brand ini.</div>`;
+    ${spDisaringTeks(b)?`<div class="ins-foot">${escS(spDisaringTeks(b))}</div>`:''}
+    <div class="ins-foot"><b>Inquiry masuk</b>, <b>Jadi deal</b> dan <b>Batal</b> = inquiry yang masuk di ${month}; jadi deal = sudah sampai tahap ${escS(b.dealDari)} atau sesudahnya. <b>Selesai</b> = order ditutup Selesai di ${month}. <b>Berjalan</b>, <b>Macet</b>, tabel tahap = posisi hari ini (${escS(b.today||'')}). ${b.sumber==='revolt-web'?`Sumber: order website revolt-web, lewat daftar inquiry hub.`:`Sumber: spreadsheet Pipeline &amp; CRM ${escS(brand)}; daftar inquiry hub tidak dipakai untuk brand ini.`}</div>`;
 }
 // Semua brand (Laporan Portfolio): satu baris per brand yang memakai Sales Pipeline.
 function spPortfolioHtml(SP, month){
@@ -3978,7 +3979,25 @@ function rwYm(t){
 }
 function spRevoltDariWeb(ym){
   const d = (inqData && inqData.detail) || [];
-  const web = d.filter(x => x.brand==='Revolt Industry' && x.source==='web');
+  const semua = d.filter(x => x.brand==='Revolt Industry' && x.source==='web');
+  if(!semua.length) return null;
+  /* Tiga hal yang bukan penjualan ke customer, dan dulu ikut terhitung:
+     prototype (mis. 8 item proyek "Volks x Revolt Industry" yang masuk
+     sehari), item beratasnama Revolt sendiri, dan order yang harga jualnya
+     belum diisi. Keputusan user 16 Des 2026: ketiganya tidak diikutkan.
+     Konsekuensi yang sudah disepakati: 7 order customer yang sedang
+     dikerjakan tanpa harga ikut hilang, jadi "berjalan" turun dari 32 ke 9.
+     Karena itu jumlah yang dibuang WAJIB tampil - lihat spDisaringTeks. */
+  const rwProto    = x => /prototype/i.test(String(x.jenisInquiry||''));
+  const rwInternal = x => /^revolt/i.test(String(x.customer||'').trim());
+  const rwBerharga = x => Number(x.nominal) > 0;
+  const web = semua.filter(x => !rwProto(x) && !rwInternal(x) && rwBerharga(x));
+  const disaring = {
+    total     : semua.length - web.length,
+    proto     : semua.filter(rwProto).length,
+    internal  : semua.filter(x => rwInternal(x) && !rwProto(x)).length,
+    tanpaHarga: semua.filter(x => !rwProto(x) && !rwInternal(x) && !rwBerharga(x)).length
+  };
   if(!web.length) return null;
   const tutup = v => /^(selesai|batal)$/i.test(v||'');
   const nilai = a => a.reduce((t,x)=>t+(Number(x.nominal)||0), 0);
@@ -3992,7 +4011,7 @@ function spRevoltDariWeb(ym){
   const sl = bl.filter(x => /^selesai$/i.test(x.webStatus||''));
   return {
     ok:true, brand:'Revolt Industry', sumber:'revolt-web',
-    konvTakBerlaku:true, macetTakTerhitung:true,
+    konvTakBerlaku:true, macetTakTerhitung:true, disaring: disaring,
     berjalan: jalan.length, nilaiBerjalan: nilai(jalan),
     macet: 0, hubungiHariIni: 0,
     today: new Date().toISOString().slice(0,10),
@@ -4006,6 +4025,17 @@ function spRevoltDariWeb(ym){
    Pipeline, jadi judulnya tidak boleh mengaku begitu. FUNGSI, bukan const
    template-literal: const dievaluasi saat berkas dimuat, dan RW_URL yang
    dideklarasikan di bawah akan kena TDZ. */
+function spDisaringTeks(b){
+  const D = b && b.disaring;
+  if(!D || !D.total) return '';
+  const bag = [];
+  if(D.proto)      bag.push(D.proto+' prototype');
+  if(D.internal)   bag.push(D.internal+' atas nama Revolt sendiri');
+  if(D.tanpaHarga) bag.push(D.tanpaHarga+' belum ada harga jual');
+  return D.total+' order tidak ikut dihitung di angka mana pun di atas: '+bag.join(', ')
+    +'. Yang belum ada harganya termasuk pekerjaan yang sedang berjalan, jadi jumlah'
+    +' order berjalan di sini lebih kecil daripada yang benar-benar dikerjakan.';
+}
 function spSumberTeks(b){
   return (b && b.sumber==='revolt-web')
     ? 'dari order website revolt-web \u00b7 <a href="'+RW_URL+'" target="_blank" rel="noopener">buka admin \u2197</a>'
@@ -4093,6 +4123,7 @@ function spPerBrandHtml(L){
         +' dan tidak ada PIC, jadi \u201cmacet\u201d dan daftar PIC tidak dihitung \u2014 bukan nol,'
         +' melainkan tidak tersedia. Konversi juga tidak dinilai, karena yang ditarik'
         +' hanya order yang sudah deal.</div>':'')
+      +(spDisaringTeks(b)?'<div class="spcat">'+escS(spDisaringTeks(b))+'</div>':'')
       +(pic.length?'<div class="sppic">'+pic.map(p=>'<span class="sppill">'+escS(p.pic)+' <b>'+p.berjalan+'</b>'
         +(p.macet?' <span class="sp-bad">'+p.macet+' macet</span>':'')+'</span>').join('')+'</div>':'')
       +'</div>';
