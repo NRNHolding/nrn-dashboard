@@ -526,14 +526,15 @@ table thead th{cursor:pointer;user-select:none}.sort-ind{opacity:.55;font-size:.
    background-attachment local+scroll, tanpa JavaScript. Lapisan penutup
    memakai --tepi supaya tiap tempat menyatu dengan latarnya sendiri. */
 .dtbb,.lin,.tabs{
-  --tepi:var(--white);
-  background-image:linear-gradient(to right,var(--tepi),rgba(255,255,255,0) 15px),
-    linear-gradient(to left,var(--tepi),rgba(255,255,255,0) 15px),
-    linear-gradient(to right,rgba(16,20,24,.10),rgba(16,20,24,0) 10px),
-    linear-gradient(to left,rgba(16,20,24,.10),rgba(16,20,24,0) 10px);
+  --tepi:var(--white);          /* penutup: warna latar tempat ini */
+  --tepi2:rgba(16,20,24,.20);   /* bayangannya; di latar gelap perlu lebih pekat */
+  background-image:linear-gradient(to right,var(--tepi),transparent 16px),
+    linear-gradient(to left,var(--tepi),transparent 16px),
+    linear-gradient(to right,var(--tepi2),transparent 13px),
+    linear-gradient(to left,var(--tepi2),transparent 13px);
   background-position:0 0,100% 0,0 0,100% 0;
   background-repeat:no-repeat;
-  background-size:23px 100%,23px 100%,12px 100%,12px 100%;
+  background-size:24px 100%,24px 100%,15px 100%,15px 100%;
   background-attachment:local,local,scroll,scroll;
   background-clip:padding-box}
 .lin{background-color:var(--white)}
@@ -661,7 +662,7 @@ table thead th{cursor:pointer;user-select:none}.sort-ind{opacity:.55;font-size:.
          scrollbar-width:none; -webkit-overflow-scrolling:touch;
          /* Latar di sini hijau header, bukan putih. Aturan bayangannya
             sendiri ada di .dtbb,.lin,.tabs di atas. */
-         --tepi:var(--green); }
+         --tepi:var(--green); --tepi2:rgba(0,0,0,.42); }
   .tabs::-webkit-scrollbar{ display:none; }
   /* 30px kiri-kanan memakan 60px dari 375px. Dikecilkan supaya tab dan isi
      halaman sama-sama dapat ruang. */
