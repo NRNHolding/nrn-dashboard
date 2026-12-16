@@ -569,6 +569,8 @@ table thead th{cursor:pointer;user-select:none}.sort-ind{opacity:.55;font-size:.
 .spkaki{margin-top:9px;font-size:11px;color:var(--text3)}
 .spkaki b{color:var(--text2)}
 .sppic{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.spcat{font-size:11px;line-height:1.5;color:var(--text3);margin:7px 0 0;padding-left:9px;
+  border-left:2px solid var(--cream2)}
 .sppill{font-size:11px;color:var(--text2);background:var(--cream);border:1px solid var(--cream2);
   border-radius:999px;padding:3px 9px;white-space:nowrap}
 
@@ -805,6 +807,13 @@ async function load(force){
       if(!spCache[ym]){
         try{ spCache[ym]=await fetch(APPS_SCRIPT_URL+'?action=getSalesPipeline&month='+ym+PW()).then(r=>r.json()); }
         catch(e){ spCache[ym]={success:false,error:'Gagal terhubung ke server.'}; }
+      }
+      // Kartu Revolt dibangun dari baris revolt-web di daftar inquiry, jadi tab ini
+      // ikut memerlukannya. Daftar yang sama dipakai Laporan, jadi membuka keduanya
+      // tetap satu panggilan.
+      if(force || !inqData){
+        try{ inqData = await fetch(APPS_SCRIPT_URL+'?action=getInquiryAll'+PW()).then(r=>r.json()); }
+        catch(e){ inqData = null; }
       }
       $('#subInfo').textContent='Sales Pipeline · '+ym;
       renderSales();
@@ -2785,7 +2794,9 @@ function insSales(D, put, S, W, A){
     put(A,'Sales',`Tidak ada inquiry masuk di ${m} dan tidak ada order berjalan di Sales Pipeline — tidak ada yang bisa di-follow up.`);
     return;
   }
-  if(B.masuk){
+  if(B.masuk && b.konvTakBerlaku){
+    put(S,'Sales',`${B.masuk} order masuk ${m} senilai ${fmtRp(B.nilaiDeal)}. Konversi tidak dinilai: yang ditarik dari revolt-web hanya order yang sudah deal, jadi rasionya 100% karena bentuk datanya.`);
+  } else if(B.masuk){
     const conv = insPct(B.deal, B.masuk);
     if(conv >= INS.convGood)     put(S,'Sales',`${B.masuk} inquiry masuk ${m}, ${B.deal} sudah sampai ${dl} (${insR(conv)}%) senilai ${fmtRp(B.nilaiDeal)} — konversi di atas target ${INS.convGood}%.`);
     else if(conv < INS.convLow)  put(A,'Sales',`${B.masuk} inquiry masuk ${m} tapi <b>baru ${B.deal} yang sampai ${dl} (${insR(conv)}%)</b> — mayoritas belum closing. Cek kualitas lead &amp; cara follow up.`);
@@ -2798,6 +2809,8 @@ function insSales(D, put, S, W, A){
     if(b.macet){
       const t=(b.perTahap||[]).filter(x=>x.macet).map(x=>`${insEsc(x.tahap)} (${x.macet})`).join(' · ');
       put(A,'Sales',`<b>${b.macet} order macet</b> melewati batas hari tahapnya: ${t}. Buka Sales Pipeline › Perlu tindakan untuk melihat ordernya.`);
+    } else if(b.macetTakTerhitung){
+      put(W,'Sales',`Status macet tidak bisa dihitung untuk brand ini — revolt-web tidak menyimpan batas hari per tahap. Jangan dibaca sebagai “tidak ada yang macet”.`);
     } else {
       put(S,'Sales',`Tidak ada order yang macet — semua masih bergerak dalam batas hari tahapnya.`);
     }
@@ -3861,13 +3874,11 @@ let lapPortfolio = null;
    tampil — bagian ini cuma berisi catatan. */
 const SALES_APP = 'https://sales-pipeline.nrntimotius.workers.dev/';
 // Brand yang mencatat inquiry di Sales Pipeline: untuk mereka, daftar inquiry hub TIDAK dipakai di Laporan.
-// Revolt Industry SENGAJA tidak di sini. Sheet Sales Pipeline-nya ada tapi kosong,
-// sementara inquiry Revolt yang sesungguhnya masuk lewat form website dan sudah
-// ditarik hub ke daftar inquiry (110 dari 112 baris Revolt bertanda source='web',
-// Rp 133 jt). Selama Revolt ada di daftar ini, pakaiSales=true membuat Laporan
-// MENGABAIKAN daftar inquiry hub untuk brand itu — jadi 110 baris itu tidak pernah
-// terlihat, dan yang tampil justru nol dari sheet yang memang kosong.
-const SALES_BRANDS = ['Rove Gifts','Radja Leather','Winddam ID'];
+// Keempat brand memakai Sales Pipeline, tapi SUMBER datanya tidak sama:
+// Rove, Radja dan Winddam dari sheet lewat app Sales Pipeline; Revolt dari
+// website revolt-web (lihat spRevoltDariWeb). Sheet Sales Pipeline Revolt ada
+// tapi kosong — order Revolt yang sebenarnya dicatat di web.
+const SALES_BRANDS = ['Rove Gifts','Radja Leather','Revolt Industry','Winddam ID'];
 const spCache = {};
 let spAktif = null;   // ringkasan bulan yang sedang ditampilkan (diisi renderLaporan)
 function spBrandOf(SP, brand){
@@ -3937,16 +3948,82 @@ function spPortfolioHtml(SP, month){
    Laporan sudah pernah dibuka bulan yang sama. Ringkasan itu mahal di sisi
    sana (membuka spreadsheet tiap brand), dan hub menyimpannya 5 menit.
 
-   Hanya Rove & Radja yang benar-benar mencatat di Sales Pipeline. Brand lain
-   tetap ditampilkan barisnya dengan keterangan, bukan disembunyikan: kalau
-   dihilangkan, orang akan mengira angkanya nol, bukan tidak berlaku. */
+   Revolt tidak dibaca dari sheet melainkan dari revolt-web (spGabungRevolt
+   menukar entrinya sebelum render). Brand tanpa order tetap ditampilkan
+   barisnya, bukan disembunyikan: kalau dihilangkan, orang akan mengira
+   angkanya nol, bukan tidak berlaku. */
 let spTabBulan = null;   // {bulan, tahun} yang sedang ditampilkan di tab ini
 
+/* === REVOLT INDUSTRY: sumbernya revolt-web, bukan sheet ===
+   Sheet Sales Pipeline Revolt ada tapi kosong. Order Revolt yang sebenarnya
+   masuk lewat website dan sudah ditarik hub ke daftar inquiry dengan tanda
+   source='web'. Kartunya dibangun dari baris itu lalu DISISIPKAN ke SP.bisnis,
+   supaya semua yang hilir (tab, Laporan, insight) tidak perlu tahu bedanya.
+
+   Dua hal tidak ada padanannya di revolt-web dan sengaja TIDAK diisi nol:
+   - Batas hari per tahap. Tanpa itu "macet" tak bisa dihitung; menulisnya 0
+     akan terbaca "tidak ada yang macet", padahal yang benar "tidak bisa tahu".
+   - PIC: seluruh baris revolt-web kosong, jadi tabel PIC dibiarkan kosong.
+
+   Dan satu hal yang gampang disalahbaca: hub menarik ORDER revolt-web, yang
+   semuanya sudah berstatus deal. Konversi Revolt karenanya 100% oleh bentuk
+   datanya, bukan oleh prestasinya - maka konvTakBerlaku mengeluarkannya dari
+   hitungan konversi portfolio, dan kartunya menulis konversi sebagai "\u2014". */
+const RW_URL = 'https://nrnholding.github.io/revolt-web/admin.html';
+const RW_TAHAP = ['Order Received','Proses Desain','Approval Desain','Produksi','Quality Check','Review Customer'];
+const RW_BLN = {Jan:'01',Feb:'02',Mar:'03',Apr:'04',May:'05',Jun:'06',Jul:'07',Aug:'08',Sep:'09',Oct:'10',Nov:'11',Dec:'12'};
+function rwYm(t){
+  const m = String(t||'').match(/^(\d{1,2}) ([A-Za-z]{3}) (\d{4})$/);
+  return m && RW_BLN[m[2]] ? m[3]+'-'+RW_BLN[m[2]] : null;
+}
+function spRevoltDariWeb(ym){
+  const d = (inqData && inqData.detail) || [];
+  const web = d.filter(x => x.brand==='Revolt Industry' && x.source==='web');
+  if(!web.length) return null;
+  const tutup = v => /^(selesai|batal)$/i.test(v||'');
+  const nilai = a => a.reduce((t,x)=>t+(Number(x.nominal)||0), 0);
+  const jalan = web.filter(x => !tutup(x.webStatus));
+  const grup = {};
+  web.forEach(x => { const k = x.webStatus || '(tanpa tahap)'; (grup[k]=grup[k]||[]).push(x); });
+  const ur = t => { const i = RW_TAHAP.indexOf(t); return i<0 ? 90 : i; };
+  const perTahap = Object.keys(grup).sort((a,b)=>ur(a)-ur(b))
+    .map(k => ({ tahap:k, jumlah:grup[k].length, nilai:nilai(grup[k]), macet:0 }));
+  const bl = web.filter(x => rwYm(x.timestamp)===ym);
+  const sl = bl.filter(x => /^selesai$/i.test(x.webStatus||''));
+  return {
+    ok:true, brand:'Revolt Industry', sumber:'revolt-web',
+    konvTakBerlaku:true, macetTakTerhitung:true,
+    berjalan: jalan.length, nilaiBerjalan: nilai(jalan),
+    macet: 0, hubungiHariIni: 0,
+    today: new Date().toISOString().slice(0,10),
+    dealDari: 'order masuk', url: RW_URL, urlLabel: 'buka admin',
+    perTahap: perTahap, perPic: [], alasanBatalTahunIni: [],
+    bulan: { bulan: ym, masuk: bl.length, deal: bl.length, nilaiDeal: nilai(bl),
+             batalKohort: 0, selesai: sl.length, nilaiSelesai: nilai(sl), alasanBatal: [] }
+  };
+}
+/* Menukar entri Revolt di SP dengan versi revolt-web. Dipanggil di KEDUA
+   tempat SP dipakai (tab & Laporan), supaya keduanya tidak bisa berbeda. */
+function spGabungRevolt(SP, ym){
+  if(!SP || !SP.success) return SP;
+  const rv = spRevoltDariWeb(ym);
+  if(!rv) return SP;
+  const bisnis = (SP.bisnis||[]).slice();
+  const i = bisnis.findIndex(b => b.brand === 'Revolt Industry');
+  if(i >= 0) bisnis[i] = rv; else bisnis.push(rv);
+  return Object.assign({}, SP, { bisnis: bisnis });
+}
 function spKpi(L){
   const ok = L.filter(b=>b.ok);
   const T = k => ok.reduce((s,b)=>s+(Number(k(b))||0), 0);
   const masuk=T(b=>b.bulan.masuk), deal=T(b=>b.bulan.deal);
-  const konv = masuk ? Math.round(deal/masuk*100) : null;
+  // Brand yang datanya hanya berisi order-yang-sudah-deal (revolt-web) dikeluarkan
+  // dari hitungan konversi: kalau ikut, rasio portfolio naik karena bentuk datanya,
+  // bukan karena closing-nya membaik. Jumlah ordernya tetap ikut di tile.
+  const kv = ok.filter(b=>!b.konvTakBerlaku);
+  const kvM = kv.reduce((t,b)=>t+(Number(b.bulan.masuk)||0), 0);
+  const kvD = kv.reduce((t,b)=>t+(Number(b.bulan.deal)||0), 0);
+  const konv = kvM ? Math.round(kvD/kvM*100) : null;
   return '<div class="dkpi">'
     +'<div class="dkp"><div class="l">Order berjalan</div>'
       +'<div class="v dnum">'+T(b=>b.berjalan)+'</div>'
@@ -3987,14 +4064,20 @@ function spPerBrandHtml(L){
   return L.map(b=>{
     if(!b.ok) return '<div class="spb"><div class="spbh">'+escS(b.brand||b.name)
       +'</div><div class="ins-foot">'+escS(b.error||'Belum bisa dibaca.')+'</div></div>';
-    const konv=b.bulan.masuk?Math.round(b.bulan.deal/b.bulan.masuk*100)+'%':'\u2014';
+    const konv=(b.konvTakBerlaku||!b.bulan.masuk)?'\u2014'
+      :Math.round(b.bulan.deal/b.bulan.masuk*100)+'%';
     const pic=(b.perPic||[]).slice().sort((x,y)=>y.berjalan-x.berjalan);
     return '<div class="spb"><div class="spbh">'+escS(b.brand)
       +' <span class="spdr">'+b.berjalan+' berjalan'
       +(b.nilaiBerjalan?' \u00b7 '+ag3Pendek(b.nilaiBerjalan):'')
       +' \u00b7 konversi '+konv+'</span>'
-      +(b.url?' <a class="splink" href="'+escS(b.url)+'" target="_blank" rel="noopener noreferrer">buka sheet \u2192</a>':'')
+      +(b.url?' <a class="splink" href="'+escS(b.url)+'" target="_blank" rel="noopener noreferrer">'
+        +escS(b.urlLabel||'buka sheet')+' \u2192</a>':'')
       +'</div>'+spCorong(b)
+      +(b.macetTakTerhitung?'<div class="spcat">Dari revolt-web: tidak ada batas hari per tahap'
+        +' dan tidak ada PIC, jadi \u201cmacet\u201d dan daftar PIC tidak dihitung \u2014 bukan nol,'
+        +' melainkan tidak tersedia. Konversi juga tidak dinilai, karena yang ditarik'
+        +' hanya order yang sudah deal.</div>':'')
       +(pic.length?'<div class="sppic">'+pic.map(p=>'<span class="sppill">'+escS(p.pic)+' <b>'+p.berjalan+'</b>'
         +(p.macet?' <span class="sp-bad">'+p.macet+' macet</span>':'')+'</span>').join('')+'</div>':'')
       +'</div>';
@@ -4002,7 +4085,8 @@ function spPerBrandHtml(L){
 }
 
 function renderSales(){
-  const SP = spTabBulan ? spCache[spTabBulan.ym] : null;
+  const SP = spGabungRevolt(spTabBulan ? spCache[spTabBulan.ym] : null,
+                            spTabBulan && spTabBulan.ym);
   const c = $('#content');
   if(!SP || !SP.success){
     c.innerHTML = '<div class="dkpi"></div><div class="section-title">\uD83D\uDCBC Sales Pipeline</div>'
@@ -4020,7 +4104,8 @@ function renderSales(){
     + (L.length ? spPerBrandHtml(L) : '<div class="ins-foot">Belum ada brand yang tersambung.</div>')
     + (tanpa.length ? '<div class="ins-foot">Tidak memakai Sales Pipeline: '+tanpa.map(escS).join(' \u00b7 ')
         +' \u2014 inquiry mereka dicatat di tempat lain, jadi angkanya bukan nol melainkan tidak berlaku.</div>' : '')
-    + '<div class="ins-foot">Angka dibaca lewat hub dari app Sales Pipeline, disimpan 5 menit di sana. '
+    + '<div class="ins-foot">Rove, Radja &amp; Winddam dibaca lewat hub dari app Sales Pipeline'
+    + ' (disimpan 5 menit di sana); Revolt dari order website revolt-web. '
     + 'Tekan Refresh untuk menarik ulang. <a href="'+SALES_APP+'" target="_blank" rel="noopener noreferrer">Buka app \u2192</a></div>';
 }
 
@@ -4157,7 +4242,8 @@ async function renderLaporan(){
   const avgK=(a,k)=>a.length?a.reduce((s,x)=>s+(x[k]||0),0)/a.length:0;
   const vcol=v=>v<=0?'var(--green4)':'var(--red)';
 
-  const SP = await fetchSalesBOD(f.month, year);
+  const SP = spGabungRevolt(await fetchSalesBOD(f.month, year),
+                            year+'-'+String(MONTHS.indexOf(f.month)+1).padStart(2,'0'));
   spAktif = SP;
   if(f.brand === ALL_BRANDS){ renderPortfolio(f.month, year, prevM, nextM, SP); return; }
 
