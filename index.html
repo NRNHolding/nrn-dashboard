@@ -517,15 +517,19 @@ table thead th{cursor:pointer;user-select:none}.sort-ind{opacity:.55;font-size:.
 
 /* tabel */
 .dtbb{overflow-x:auto;-webkit-overflow-scrolling:touch}
-/* Tiga tempat bisa digeser mendatar dan scrollbarnya tidak kelihatan: baris
-   tab utama di HP, tabel "Empat brand, rinci", dan linimasa (tabelnya
-   min-width 700px jadi hampir selalu lebih lebar dari layar). Tanpa tanda,
+/* Lima tempat bisa digeser mendatar tanpa tanda yang kelihatan di HP: baris
+   tab utama, tabel "Empat brand, rinci", linimasa (tabelnya min-width 700px
+   jadi hampir selalu lebih lebar dari layar), strip 7 hari .dgw, dan
+   .tablewrap di tab Laporan - yang terakhir menyembunyikan 672px dari 1005px
+   di layar 375px, dua pertiga tabelnya. Scrollbar "auto" tidak menolong di
+   HP: overlay scrollbar baru muncul saat digeser, jadi saat diam tetap buta.
+   Tanpa tanda,
    isinya cuma terlihat terpotong di tengah - batang linimasa paling parah
    karena terpotong di tengah bentuknya. Bayangan tepi ini muncul sendiri
    selama masih ada yang tersembunyi dan hilang begitu digeser mentok, lewat
    background-attachment local+scroll, tanpa JavaScript. Lapisan penutup
    memakai --tepi supaya tiap tempat menyatu dengan latarnya sendiri. */
-.dtbb,.lin,.tabs{
+.dtbb,.lin,.tabs,.dgw,.tablewrap{
   --tepi:var(--white);          /* penutup: warna latar tempat ini */
   --tepi2:rgba(16,20,24,.20);   /* bayangannya; di latar gelap perlu lebih pekat */
   background-image:linear-gradient(to right,var(--tepi),transparent 16px),
