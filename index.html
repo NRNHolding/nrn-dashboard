@@ -564,7 +564,7 @@ table thead th{cursor:pointer;user-select:none}.sort-ind{opacity:.55;font-size:.
 .spcr .spnm{color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .spcr .spba{height:6px;border-radius:3px;background:var(--cream3);overflow:hidden}
 .spcr .spba i{display:block;height:100%;border-radius:3px;background:var(--green3)}
-.spcr .spvl{white-space:nowrap;color:var(--text);font-variant-numeric:tabular-nums}
+.spcr .spvl{white-space:nowrap;color:var(--text)}
 .spcr .spdr{color:var(--text3)}
 .spkaki{margin-top:9px;font-size:11px;color:var(--text3)}
 .spkaki b{color:var(--text2)}
@@ -3974,7 +3974,7 @@ function spCorong(b){
   return '<div class="spc">'+t.map(x=>
     '<div class="spcr"><span class="spnm">'+escS(x.tahap)+'</span>'
     +'<span class="spba"><i style="width:'+Math.max(2,Math.round(x.jumlah/mx*100))+'%"></i></span>'
-    +'<span class="spvl"><b>'+x.jumlah+'</b>'+(x.nilai?' <span class="spdr">'+ag3Pendek(x.nilai)+'</span>':'')
+    +'<span class="spvl"><b>'+x.jumlah+'</b>'+(x.nilai?' <span class="spdr">\u00b7 '+ag3Pendek(x.nilai)+'</span>':'')
     +(x.macet?' <span class="sp-bad">\u26a0 '+x.macet+' macet</span>':'')+'</span></div>').join('')+'</div>'+kaki;
 }
 function spPerBrandHtml(L){
@@ -3984,7 +3984,8 @@ function spPerBrandHtml(L){
     const konv=b.bulan.masuk?Math.round(b.bulan.deal/b.bulan.masuk*100)+'%':'\u2014';
     const pic=(b.perPic||[]).slice().sort((x,y)=>y.berjalan-x.berjalan);
     return '<div class="spb"><div class="spbh">'+escS(b.brand)
-      +' <span class="spdr">'+b.berjalan+' berjalan \u00b7 '+ag3Pendek(b.nilaiBerjalan)
+      +' <span class="spdr">'+b.berjalan+' berjalan'
+      +(b.nilaiBerjalan?' \u00b7 '+ag3Pendek(b.nilaiBerjalan):'')
       +' \u00b7 konversi '+konv+'</span>'
       +(b.url?' <a class="splink" href="'+escS(b.url)+'" target="_blank" rel="noopener noreferrer">buka sheet \u2192</a>':'')
       +'</div>'+spCorong(b)
