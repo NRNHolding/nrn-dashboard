@@ -822,9 +822,12 @@ function statusPill(st){
   return '<span class="pill plan">'+L+'</span>';
 }
 
-// Papan yang terbuka saat masuk — ia tab pertama sekarang, dan tab pertama
-// yang tidak menyala saat halaman dibuka terbaca seperti salah gambar.
-let agView='papan';            // 'papan' | 'horison' | 'linimasa'
+// BOD masuk ke diagram, bukan ke papan kartu: layar ini untuk melihat keadaan
+// sekilas, bukan untuk menyunting. Papan tetap ada — ia bukan lagi tab yang
+// dijelajahi, melainkan tempat mendarat kalau sebuah batang atau baris
+// pengecualian diklik, supaya laci kartunya tetap terjangkau. Kalau nanti
+// detail mau dimunculkan sendiri, tinggal pasang lagi tombolnya di sini.
+let agView='linimasa';         // 'linimasa' | 'horison' | 'papan' (hanya via klik)
 
 /* ══════ Papan Keputusan (ringkas BOD) ════════════════════════════
    Diturunkan dari agendaData — tidak ada angka yang disimpan terpisah,
@@ -1186,7 +1189,6 @@ function renderAgenda(){
       <span class="lbl">Bulan</span><select id="fBulan">${opt(bulanSet,f.bulan)}</select>
       <span class="lbl">Status</span><select id="fStatus">${opt(statusOpts,f.status)}</select>
       <span style="flex:1"></span>
-      <button class="tab ${agView==='papan'?'on':''}" id="agTabPapan">🗂 Papan</button>
       <button class="tab ${agView==='horison'?'on':''}" id="agV0">⏱ Timeline</button>
       <button class="tab ${agView==='linimasa'?'on':''}" id="agV2">📈 Linimasa</button>
     </div>
@@ -1199,7 +1201,6 @@ function renderAgenda(){
   $('#fStatus').onchange=e=>{f.status=e.target.value;renderAgenda();};
   $('#agV0').onclick=()=>{agView='horison';renderAgenda();};
   $('#agV2').onclick=()=>{agView='linimasa';renderAgenda();};
-  $('#agTabPapan').onclick=()=>{agView='papan';renderAgenda();};
   dbWire();
   if(agView==='papan') wireAgendaPapanBOD();
   else if(agView==='linimasa') wireAgenda3LinimasaBOD();
