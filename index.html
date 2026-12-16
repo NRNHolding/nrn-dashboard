@@ -714,7 +714,7 @@ const MONTHS = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustu
 // Hanya dua tab yang ditampilkan. Keputusan budget sekarang ada di ringkas
 // Agenda Overview, jadi tab Finance tidak lagi dibutuhkan untuk itu; Laporan
 // tetap menarik data finance, marketing dan inquiry sendiri lewat load().
-// renderFinance/renderInquiry/renderMarketing/renderAgency sengaja dibiarkan
+// renderFinance/renderInquiry/renderAgency sengaja dibiarkan
 // utuh — tinggal tambah barisnya di sini kalau mau dimunculkan lagi.
 const TABS = [
   { id:'agenda',    label:'📌 Agenda Overview', type:'agenda' },
@@ -765,10 +765,6 @@ function hitungEstMap(mode){
   });
   return map;
 }
-let mktFilt = { brand:'Revolt Industry', month:'(Semua)' };
-let mktData = null;
-const EN2ID_MON={January:"Januari",February:"Februari",March:"Maret",April:"April",May:"Mei",June:"Juni",July:"Juli",August:"Agustus",September:"September",October:"Oktober",November:"November",December:"Desember"};
-function normMktMonths(o){ if(o&&Array.isArray(o.rows)) o.rows.forEach(r=>{ if(r&&EN2ID_MON[r.month]) r.month=EN2ID_MON[r.month]; }); return o; }
 let agFilt = { brand:'(Semua)', bulan:'(Semua)' };
 const ALL_BRANDS = '(Semua Brand)';
 let lapFilt = { brand:ALL_BRANDS, month: MONTHS[new Date().getMonth()] };
@@ -831,11 +827,6 @@ async function load(force){
       if(!finData.success) throw new Error(finData.error);
       $('#subInfo').textContent = 'Tahun '+finData.year;
       renderFinance();
-    } else if(tab.type==='marketing'){
-      if(force || !mktData){ const r = await fetch(APPS_SCRIPT_URL+'?action=getMarketingAll'+PW()); mktData = normMktMonths(await r.json()); }
-      if(!mktData.success) throw new Error(mktData.error);
-      $('#subInfo').textContent = mktData.rows.length+' laporan';
-      renderMarketing();
     } else if(tab.type==='agency'){
       if(force || !finData){ const r = await fetch(APPS_SCRIPT_URL+'?action=getFinanceAll'+PW()); finData = await r.json(); }
       if(!finData.success) throw new Error(finData.error);
@@ -865,7 +856,6 @@ async function load(force){
       if(force) Object.keys(spCache).forEach(k=>delete spCache[k]);
       if(force || !agendaData){ const r = await fetch(APPS_SCRIPT_URL+'?action=getAgendaHub'+PW()); agendaData = hubSiapkanBOD(await r.json()); }
       if(force || !finData){ const r = await fetch(APPS_SCRIPT_URL+'?action=getFinanceAll'+PW()); finData = await r.json(); }
-      if(force || !mktData){ const r = await fetch(APPS_SCRIPT_URL+'?action=getMarketingAll'+PW()); mktData = normMktMonths(await r.json()); }
       if(force || !inqData){ const r = await fetch(APPS_SCRIPT_URL+'?action=getInquiryAll'+PW()); inqData = await r.json(); }
       $('#subInfo').textContent = 'Laporan bulanan';
       renderLaporan();
@@ -2578,7 +2568,7 @@ function buildLaporanPrintDoc(srcId, opts){
       <div class="sign-box"><div class="sign-role">Disiapkan oleh</div><div class="sign-line">${opts.brand||'Tim Brand'}</div></div>
       <div class="sign-box"><div class="sign-role">Diperiksa / Disetujui</div><div class="sign-line">Direksi</div></div>
     </div>
-    <div class="doc-foot">Dokumen ini dihasilkan otomatis oleh NRN Marketing Hub. Angka bersumber dari agenda hub, Google Sheets &amp; laporan sosmed bulanan.</div>
+    <div class="doc-foot">Dokumen ini dihasilkan otomatis oleh NRN Marketing Hub. Angka bersumber dari agenda hub &amp; Google Sheets.</div>
     </body></html>`;
 }
 
@@ -2591,16 +2581,16 @@ function openPrintWindow(html){
 }
 
 /* ══════════ INSIGHT OTOMATIS (rule-based — tanpa API, gratis) ══════════
-   Merangkum data yang SUDAH ter-generate (Agenda, Sosmed, Inquiry, Anggaran)
+   Merangkum data yang SUDAH ter-generate (Agenda, Inquiry, Anggaran)
    jadi 3 kelompok: sudah jalan / perlu perhatian / butuh aksi.
    Semua angka dihitung dari data — deterministik, hasil sama untuk data sama.
    Read-only: TIDAK mengisi Analisa Kualitatif (itu tetap ditulis brand).
    Blok ini identik di nrn-inquiry-form & nrn-dashboard — kalau diubah,
    ubah di dua-duanya. */
-const INS = { erLow:1, erGood:3, reachDrop:20, doneGood:80, doneLow:50,
+const INS = { doneGood:80, doneLow:50,
               convLow:10, convGood:25, cancelHigh:40,
               quoStale:30, sampStale:45, overspend:110, underspend:50,
-              dueSoon:7, saveRatio:5, shareRatio:3 };
+              dueSoon:7 };
 const insEsc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const insPct = (a,b) => b ? (a/b*100) : 0;
 const insR   = v => Math.round(v);
@@ -2629,7 +2619,6 @@ function insLastStep(x){
 
 /* D = { brand, month, prevM, nextM,
         bCur{est,proj,act}, bNext,
-        so{reach,views,follows,er,posts,likes,comments,shares,saves,storyER}, sp,
         ag[], agDone, agProg, agLabel(fn),
         inqMonth[]   — inquiry yang MASUK bulan laporan
         inqPipeline[]— quotation+sampling yang masih berjalan (semua bulan)
@@ -2703,70 +2692,6 @@ function buildInsight(D){
       put(S,'Agenda',`Tidak ada agenda yang lewat deadline — sisa ${agT-D.agDone} masih dalam jadwal.`);
   }
 
-  /* ═══ SOSMED ═══ */
-  const so=D.so, sp=D.sp;
-  if(!so.reach && !so.views && !so.posts){
-    put(A,'Sosmed',`Data sosmed ${insEsc(D.month)} belum masuk — performa belum bisa dinilai. Pastikan laporan bulanan sudah di-submit lewat app Monthly Report.`);
-  } else {
-    // Jangkauan
-    if(sp.reach){
-      const rd = insPct(so.reach-sp.reach, sp.reach);
-      if(rd <= -INS.reachDrop)
-        put(A,'Sosmed',`<b>Jangkauan turun tajam ${Math.abs(insR(rd))}%</b> — dari ${fmtNum(sp.reach)} orang (${insEsc(D.prevM)}) jadi ${fmtNum(so.reach)}. Cek frekuensi posting & jenis konten.`);
-      else if(rd < 0)
-        put(W,'Sosmed',`Jangkauan turun tipis ${Math.abs(insR(rd))}% (${fmtNum(sp.reach)} → ${fmtNum(so.reach)} orang).`);
-      else
-        put(S,'Sosmed',`Jangkauan naik ${insR(rd)}% — dari ${fmtNum(sp.reach)} jadi ${fmtNum(so.reach)} orang.`);
-    } else if(so.reach){
-      put(S,'Sosmed',`Jangkauan ${insEsc(D.month)} ${fmtNum(so.reach)} orang (belum ada data ${insEsc(D.prevM)} untuk dibandingkan).`);
-    }
-
-    // Engagement rate
-    if(so.er){
-      const ed = (so.er && sp.er) ? so.er-sp.er : null;
-      const arah = ed==null ? '' : ed>=0 ? ` (naik ${ed.toFixed(2)}pp dari ${insEsc(D.prevM)})` : ` (turun ${Math.abs(ed).toFixed(2)}pp dari ${insEsc(D.prevM)})`;
-      if(so.er < INS.erLow)        put(A,'Sosmed',`Engagement rate ${so.er.toFixed(2)}%${arah} — di bawah batas sehat ${INS.erLow}%. Konten dilihat tapi tidak memancing orang berinteraksi.`);
-      else if(so.er >= INS.erGood) put(S,'Sosmed',`Engagement rate ${so.er.toFixed(2)}%${arah} — sehat, di atas ${INS.erGood}%.`);
-      else                         put(W,'Sosmed',`Engagement rate ${so.er.toFixed(2)}%${arah} — wajar tapi belum kuat (target >${INS.erGood}%).`);
-    }
-
-    // Kualitas interaksi: save & share itu sinyal paling kuat
-    const eng = (so.likes||0)+(so.comments||0)+(so.shares||0)+(so.saves||0);
-    if(eng){
-      const shareP = insPct(so.shares||0, eng), saveP = insPct(so.saves||0, eng);
-      const rinci = `${fmtNum(so.likes||0)} like · ${fmtNum(so.comments||0)} komentar · ${fmtNum(so.shares||0)} share · ${fmtNum(so.saves||0)} save`;
-      if(saveP >= INS.saveRatio || shareP >= INS.shareRatio)
-        put(S,'Sosmed',`Interaksi berkualitas: ${rinci}. Save ${saveP.toFixed(1)}% & share ${shareP.toFixed(1)}% dari total — orang bukan cuma like, tapi menyimpan/menyebarkan.`);
-      else
-        put(W,'Sosmed',`Dari ${fmtNum(eng)} interaksi (${rinci}), <b>share cuma ${shareP.toFixed(1)}% dan save ${saveP.toFixed(1)}%</b> — mayoritas berhenti di like. Konten kurang layak disimpan/dibagikan.`);
-    }
-
-    // Efisiensi konten
-    if(so.posts){
-      const rpp = Math.round((so.reach||0)/so.posts), epp = Math.round(eng/so.posts);
-      const prevPosts = sp.posts||0;
-      let bandingan = '';
-      if(prevPosts){
-        const dp = so.posts - prevPosts;
-        bandingan = dp===0 ? ` (sama dgn ${insEsc(D.prevM)})` : ` (${dp>0?'+':''}${dp} dari ${insEsc(D.prevM)})`;
-      }
-      put(S,'Sosmed',`${so.posts} konten diposting${bandingan} — rata-rata menjangkau ${fmtNum(rpp)} orang & ${fmtNum(epp)} interaksi per konten.`);
-      // Posting lebih banyak tapi reach turun = konten makin tidak efektif
-      if(prevPosts && so.posts > prevPosts && sp.reach && so.reach < sp.reach)
-        put(A,'Sosmed',`<b>Posting lebih banyak (${prevPosts} → ${so.posts}) tapi jangkauan malah turun</b> — menambah jumlah konten tidak menyelesaikan masalah; yang perlu diperbaiki kualitas/format, bukan kuantitas.`);
-      if(prevPosts && so.posts < prevPosts*0.6)
-        put(W,'Sosmed',`Jumlah konten turun drastis (${prevPosts} → ${so.posts}) — konsistensi posting berkurang.`);
-    }
-
-    // Follower
-    if(so.follows<=0 && sp.follows>0)
-      put(W,'Sosmed',`Tidak ada follower baru bulan ini (${insEsc(D.prevM)}: ${fmtNum(sp.follows)}) — pertumbuhan berhenti.`);
-    else if(so.follows>0)
-      put(S,'Sosmed',`${fmtNum(so.follows)} follower baru${sp.follows?` (${insEsc(D.prevM)}: ${fmtNum(sp.follows)})`:''}.`);
-
-    if(so.storyER!=null && so.storyER>0)
-      put(so.storyER>=INS.erGood?S:W,'Sosmed',`Story ER ${so.storyER.toFixed(2)}%${so.storyER<INS.erGood?` — di bawah target ${INS.erGood}%`:' — story cukup diminati'}.`);
-  }
 
   /* ═══ SALES PIPELINE ═══
      Brand di Sales Pipeline (Rove, Radja, Winddam) mencatat inquiry di app itu, bukan di
@@ -2917,55 +2842,8 @@ function insightHtml(D){
     '🤖 Ringkasan &amp; Saran Otomatis',
     `${D.brand?insEsc(D.brand)+' · ':''}${insEsc(D.month)} — ${R.sudah.length} berjalan baik · ${R.perhatian.length} perlu perhatian · ${R.aksi.length} butuh aksi${uji}`,
     R,
-    'Dirangkum otomatis dari Agenda, Sosmed, Inquiry &amp; Anggaran di atas, memakai ambang tetap — <b>bukan pengganti</b> Analisa Kualitatif. Sifatnya indikatif; keputusan tetap di brand.'
+    'Dirangkum otomatis dari Agenda, Inquiry &amp; Anggaran di atas, memakai ambang tetap — <b>bukan pengganti</b> Analisa Kualitatif. Sifatnya indikatif; keputusan tetap di brand.'
   );
-}
-/* ══════════ SARAN SOSMED (rule-based, per brand) ══════════
-   cur/prev = objek metrik teragregasi {reach,views,likes,comments,shares,saves,follows,er,posts}.
-   Blok identik di nrn-dashboard & nrn-inquiry-form — ubah di dua-duanya. */
-function sosmedAdvice(cur, prev){
-  const S=[], W=[], A=[]; const put=(g,t)=>g.push({scope:'Sosmed',txt:t});
-  const pct=(a,b)=>b?((a-b)/b*100):0;
-  if(!cur.reach && !cur.views && !cur.posts){ put(A,'Belum ada data sosmed bulan ini dari Windsor untuk brand ini.'); return {sudah:S,perhatian:W,aksi:A}; }
-  // Jangkauan
-  if(prev && prev.reach){
-    const rd=pct(cur.reach,prev.reach);
-    if(rd<=-INS.reachDrop) put(A,`<b>Jangkauan turun ${Math.abs(Math.round(rd))}%</b> (${fmtNum(prev.reach)}→${fmtNum(cur.reach)} orang) — cek frekuensi & jenis konten.`);
-    else if(rd<0) put(W,`Jangkauan turun tipis ${Math.abs(Math.round(rd))}% vs bulan lalu.`);
-    else put(S,`Jangkauan naik ${Math.round(rd)}% (${fmtNum(prev.reach)}→${fmtNum(cur.reach)} orang).`);
-  } else if(cur.reach) put(S,`Jangkauan ${fmtNum(cur.reach)} orang.`);
-  // ER
-  if(cur.er){
-    if(cur.er<INS.erLow) put(A,`Engagement rate ${cur.er.toFixed(2)}% di bawah batas sehat ${INS.erLow}% — konten dilihat tapi tak memicu interaksi.`);
-    else if(cur.er>=INS.erGood) put(S,`Engagement rate ${cur.er.toFixed(2)}% sehat (>${INS.erGood}%).`);
-    else put(W,`Engagement rate ${cur.er.toFixed(2)}% wajar tapi belum kuat (target >${INS.erGood}%).`);
-  }
-  // Kualitas interaksi (save+share vs total)
-  const eng=(cur.likes||0)+(cur.comments||0)+(cur.shares||0)+(cur.saves||0);
-  if(eng){
-    const shareP=(cur.shares||0)/eng*100, saveP=(cur.saves||0)/eng*100;
-    if(saveP>=INS.saveRatio||shareP>=INS.shareRatio) put(S,`Interaksi berkualitas — save ${saveP.toFixed(1)}% & share ${shareP.toFixed(1)}% dari total; konten layak disimpan/dibagikan.`);
-    else put(W,`Mayoritas interaksi cuma like — share ${shareP.toFixed(1)}%, save ${saveP.toFixed(1)}%. Coba konten yang lebih "layak simpan/bagikan".`);
-  }
-  // Efisiensi & konsistensi konten
-  if(cur.posts){
-    const rpp=Math.round((cur.reach||0)/cur.posts);
-    put(S,`${cur.posts} konten diposting — rata-rata ${fmtNum(rpp)} reach/konten.`);
-    if(prev && prev.posts && cur.posts>prev.posts && prev.reach && cur.reach<prev.reach)
-      put(A,`<b>Posting lebih banyak (${prev.posts}→${cur.posts}) tapi reach turun</b> — perbaiki kualitas/format, bukan sekadar kuantitas.`);
-    if(prev && prev.posts && cur.posts < prev.posts*0.6)
-      put(W,`Jumlah konten turun drastis (${prev.posts}→${cur.posts}) — jaga konsistensi posting.`);
-  } else put(W,`Belum ada konten terhitung bulan ini.`);
-  // Follower
-  if(cur.follows>0) put(S,`${fmtNum(cur.follows)} follower baru bulan ini.`);
-  else if(prev && prev.follows>0) put(W,`Tidak ada follower baru (bulan lalu ${fmtNum(prev.follows)}) — pertumbuhan berhenti.`);
-  return {sudah:S,perhatian:W,aksi:A};
-}
-function sosmedAdviceHtml(cur, prev, brand, periode){
-  const R=sosmedAdvice(cur, prev);
-  return insightBoxHtml('🤖 Saran Sosmed — '+insEsc(brand),
-    `${insEsc(periode)} — ${R.sudah.length} baik · ${R.perhatian.length} perhatian · ${R.aksi.length} aksi`,
-    R, 'Otomatis dari data Windsor dengan ambang tetap. Indikatif untuk arah konten; keputusan tetap di tim.');
 }
 /* ===== INQUIRY (rich, filter client-side) ===== */
 // Normalisasi status → key (harus sama dgn inqStatusKey_ di backend & Brand Needs)
@@ -3291,7 +3169,6 @@ function renderFinance(){
   }).join('') || '<tr><td colspan="8" class="muted" style="text-align:center;padding:20px">Belum ada data untuk filter ini.</td></tr>';
 
 
-
   // Panel Proyeksi: ringkasan per card (rinci per checklist ada di tabel bawah)
   const pMap = {};
   detail.forEach(d=>{ const k=d.brand+'|'+d.card+'|'+d.month;
@@ -3414,136 +3291,6 @@ function posisiTooltip(scope){
 }
 window.addEventListener('resize', ()=>posisiTooltip());
 
-/* ===== MARKETING (rich, filter brand + bulan) ===== */
-function renderMarketing(){
-  const rows = mktData.rows, f = mktFilt;
-  const flt = rows.filter(r =>
-    (f.brand==='(Semua)'||r.brand===f.brand) &&
-    (f.month==='(Semua)'||r.month===f.month));
-
-  const opt=(arr,sel)=>arr.map(v=>`<option ${v===sel?'selected':''}>${v}</option>`).join('');
-  const brandOpts=['(Semua)'].concat(BR), monthOpts=['(Semua)'].concat(MONTHS);
-
-  const sum=(k)=>flt.reduce((s,x)=>s+(x[k]||0),0);
-  const avg=(k)=>flt.length?(flt.reduce((s,x)=>s+(x[k]||0),0)/flt.length):0;
-
-  // Pembanding vs bulan kalender sebelumnya (hanya saat 1 bulan dipilih)
-  const monthSel = f.month!=='(Semua)';
-  const prevMonth = (monthSel && MONTHS.indexOf(f.month)>0) ? MONTHS[MONTHS.indexOf(f.month)-1] : null;
-  const prevRows = prevMonth ? rows.filter(r=>(f.brand==='(Semua)'||r.brand===f.brand) && r.month===prevMonth) : [];
-  const hasPrev = !!(monthSel && prevMonth && prevRows.length);
-  const sumP=(k)=>prevRows.reduce((s,x)=>s+(x[k]||0),0);
-  const avgP=(k)=>prevRows.length?(prevRows.reduce((s,x)=>s+(x[k]||0),0)/prevRows.length):0;
-  const delta=(cur,prev,isPct)=>{
-    if(!monthSel) return '';
-    if(!hasPrev) return `<div class="muted" style="font-size:11px;margin-top:5px">— belum ada data ${prevMonth||'bulan sebelumnya'}</div>`;
-    const d=cur-prev, up=d>=0;
-    const val=isPct?((d>=0?'+':'')+d.toFixed(2)+'pp'):((d>=0?'+':'')+fmtNum(d));
-    return `<div style="font-size:11px;margin-top:5px;color:${up?'var(--green4)':'var(--red)'}">${up?'▲':'▼'} ${val} <span style="color:var(--muted)">vs ${prevMonth}</span></div>`;
-  };
-
-  const cards = `
-    <div class="bcard"><h3>Total Reach</h3><div class="big" style="font-size:23px">${fmtNum(sum('reach'))}</div>${delta(sum('reach'),sumP('reach'),false)}</div>
-    <div class="bcard"><h3>Total Views</h3><div class="big" style="font-size:23px">${fmtNum(sum('views'))}</div>${delta(sum('views'),sumP('views'),false)}</div>
-    <div class="bcard"><h3>Avg ER%</h3><div class="big" style="font-size:23px">${avg('avgER').toFixed(2)}%</div>${delta(avg('avgER'),avgP('avgER'),true)}</div>
-    <div class="bcard"><h3>New Follows</h3><div class="big" style="font-size:23px">${fmtNum(sum('follows'))}</div>${delta(sum('follows'),sumP('follows'),false)}</div>`;
-
-  // Saran sosmed per brand (butuh 1 brand terpilih; bandingkan bulan terpilih vs sebelumnya,
-  // atau bulan terakhir yang ada datanya bila month=Semua)
-  let adviceBox='';
-  if(f.brand!=='(Semua)'){
-    const agO=arr=>({reach:arr.reduce((s,x)=>s+(x.reach||0),0),views:arr.reduce((s,x)=>s+(x.views||0),0),
-      likes:arr.reduce((s,x)=>s+(x.likes||0),0),comments:arr.reduce((s,x)=>s+(x.comments||0),0),
-      shares:arr.reduce((s,x)=>s+(x.shares||0),0),saves:arr.reduce((s,x)=>s+(x.saves||0),0),
-      follows:arr.reduce((s,x)=>s+(x.follows||0),0),posts:arr.reduce((s,x)=>s+(x.posts||0),0),
-      er:arr.length?arr.reduce((s,x)=>s+(x.avgER||0),0)/arr.length:0});
-    let curArr, prevArr, periode;
-    if(monthSel){ curArr=flt; prevArr=prevRows; periode=`${f.month} vs ${prevMonth||'—'}`; }
-    else {
-      const bRows=rows.filter(r=>r.brand===f.brand).slice().sort((a,b)=>MONTHS.indexOf(a.month)-MONTHS.indexOf(b.month));
-      const last=bRows[bRows.length-1], prev=bRows[bRows.length-2];
-      curArr=last?[last]:[]; prevArr=prev?[prev]:[]; periode=last?`${last.month} (terakhir)`:'—';
-    }
-    adviceBox = curArr.length ? sosmedAdviceHtml(agO(curArr), prevArr.length?agO(prevArr):null, f.brand, periode)
-      : '<div class="note" style="margin:6px 0">Belum ada data sosmed untuk brand ini.</div>';
-  } else {
-    adviceBox = '<div class="note" style="margin:6px 0">💡 Pilih satu <b>Brand</b> di atas untuk melihat saran sosmed otomatisnya.</div>';
-  }
-
-  const tb = flt.length ? flt.map(r=>`
-    <tr><td><b>${r.brand}</b></td><td>${r.month} ${r.year}</td><td class="r num">${fmtNum(r.posts)}</td>
-    <td class="r num">${fmtNum(r.reach)}</td><td class="r num">${fmtNum(r.views)}</td><td class="r num">${fmtNum(r.likes)}</td>
-    <td class="r num">${fmtNum(r.saves)}</td><td class="r num">${fmtNum(r.follows)}</td>
-    <td class="r num">${(r.avgER||0).toFixed(2)}%</td><td class="r num">${r.storyER===null?'—':r.storyER.toFixed(2)+'%'}</td></tr>`).join('')
-    : '<tr><td colspan="10" class="muted" style="text-align:center;padding:24px">Tidak ada data.</td></tr>';
-
-  $('#content').innerHTML = `
-    <div class="toolbar">
-      <span class="lbl">Brand</span><select id="mBrand">${opt(brandOpts,f.brand)}</select>
-      <span class="lbl">Bulan</span><select id="mMonth">${opt(monthOpts,f.month)}</select>
-      <span style="flex:1"></span>
-      <button class="tab" id="mTarik" title="Tarik ulang metrik Instagram dari Windsor ke sheet Sosmed KPI">↻ Tarik dari Windsor</button>
-    </div>
-    <div class="muted" id="mTarikInfo" style="margin:-6px 0 10px;font-size:12px">
-      Angka di halaman ini dibaca dari sheet <b>Sosmed KPI</b>. Tombol <b>Refresh</b> di atas hanya membaca ulang sheet itu
-      — yang benar-benar menarik dari Windsor adalah tombol <b>Tarik dari Windsor</b>. Bulan berjalan ikut ditarik sampai hari ini.
-    </div>
-    <div class="section-title">📊 Ringkasan KPI</div>
-    <div class="brandgrid">${cards}</div>
-    ${adviceBox}
-    <div class="section-title">📑 Detail per Laporan</div>
-    <div class="tablewrap"><table>
-      <thead><tr><th>Brand</th><th>Periode</th><th class="r">Posts</th><th class="r">Reach</th><th class="r">Views</th><th class="r">Likes</th><th class="r">Saves</th><th class="r">Follows</th><th class="r">Avg ER</th><th class="r">Story ER</th></tr></thead>
-      <tbody>${tb}</tbody></table></div>`;
-  $('#mBrand').onchange=e=>{f.brand=e.target.value;renderMarketing();};
-  $('#mMonth').onchange=e=>{f.month=e.target.value;renderMarketing();};
-  $('#mTarik').onclick=tarikWindsor;
-}
-
-// Tarik ulang dari Windsor lalu muat ulang sheet-nya. Dipisah dari tombol
-// Refresh karena ini memakai kuota API Windsor, bukan sekadar baca sheet.
-async function tarikWindsor(){
-  if(!confirm('Tarik ulang metrik Instagram dari Windsor?\n\nSemua bulan tahun berjalan ditulis ulang di sheet Sosmed KPI. Bulan berjalan ikut, sampai hari ini.')) return;
-  const b=$('#mTarik'), info=$('#mTarikInfo');
-  const semula=b.textContent;
-  b.disabled=true; b.textContent='Menarik…';
-  if(info) info.innerHTML='⏳ Memanggil Windsor… biasanya 5–15 detik.';
-  try{
-    const r=await fetch(APPS_SCRIPT_URL,{method:'POST',body:JSON.stringify({type:'syncWindsor', password:BOD_PW})});
-    const j=await r.json();
-    if(!j.success){
-      if(info) info.innerHTML='❌ Gagal: '+bpEsc(j.error||'tidak diketahui');
-      alert('Gagal menarik dari Windsor:\n'+(j.error||'tidak diketahui'));
-      return;
-    }
-    // Muat ulang sheet supaya angkanya langsung berubah di layar.
-    try{ const d=await (await fetch(APPS_SCRIPT_URL+'?action=getMarketingAll'+PW())).json();
-         if(d.success) mktData=normMktMonths(d); }catch(_){}
-    const perBrand=Object.keys(j.brands||{}).map(k=>k+' ('+j.brands[k]+' bulan)').join(' · ');
-    let pesan;
-    if(j.count>0){
-      pesan='✅ '+j.count+' baris brand-bulan diperbarui · '+bpEsc(j.periode||'')
-        +(perBrand?('<br>'+bpEsc(perBrand)):'');
-    }else{
-      // 0 baris tanpa error hampir selalu berarti account_id tidak cocok.
-      const asing=(j.akunTakDikenal||[]);
-      pesan='⚠️ Windsor menjawab, tapi <b>0 baris</b> yang cocok · '+bpEsc(j.periode||'')
-        +(asing.length
-          ? ('<br>account_id dari Windsor yang belum terdaftar di kode: <b>'+bpEsc(asing.join(', '))+'</b>')
-          : '<br>Windsor tidak mengembalikan data sama sekali untuk rentang ini.');
-    }
-    // renderMarketing menggambar ulang toolbar, jadi pesannya dipasang SESUDAH itu.
-    renderMarketing();
-    const info2=$('#mTarikInfo'); if(info2) info2.innerHTML=pesan;
-    return;
-  }catch(e){
-    if(info) info.innerHTML='❌ Gagal terhubung ke server.';
-    alert('Gagal terhubung ke server.');
-  }finally{
-    const bb=$('#mTarik'); if(bb){ bb.disabled=false; bb.textContent=semula; }
-  }
-}
-
 /* ===== AGENCY (penggunaan agency) ===== */
 function renderAgency(){
   const rows = finData.rows, f = agFilt;
@@ -3650,7 +3397,7 @@ let lapReport = null;
    Membandingkan 4 brand di bulan yang sama. Nilai utamanya: memisahkan
    masalah SISTEMIK (kena semua brand → kemungkinan faktor platform/pasar)
    dari masalah BRAND-SPECIFIC (cuma 1 brand → eksekusi brand itu). */
-const XB = { gapConv:15, gapER:1.5, konsentrasi:60, systemic:0.6 };
+const XB = { gapConv:15, konsentrasi:60 };
 
 // Metrik ringkas per brand untuk dibandingkan
 function xbMetrics(D){
@@ -3668,11 +3415,6 @@ function xbMetrics(D){
     doneRate:   agT ? D.agDone/agT*100 : null,
     agT:        agT,
     overdueN:   D.ag.filter(x=>D.agLabel(x.status)!=='Selesai' && x.sisaHari!=null && x.sisaHari<0).length,
-    reachDelta: D.sp.reach ? (D.so.reach-D.sp.reach)/D.sp.reach*100 : null,
-    reach:      D.so.reach,
-    posts:      D.so.posts||0,
-    er:         D.so.er || null,
-    erDelta:    (D.so.er && D.sp.er) ? D.so.er-D.sp.er : null,
     conv:       tot ? dealN/tot*100 : null,
     inqTot:     tot,
     dealN:      dealN,
@@ -3682,7 +3424,7 @@ function xbMetrics(D){
     est:        D.bCur.est, proj:D.bCur.proj, act:D.bCur.act,
     serapan:    D.bCur.proj ? D.bCur.act/D.bCur.proj*100 : null,
     aktualKosong: !!D.bCur.proj && !D.bCur.act,
-    kosong:     !agT && !D.so.reach && !tot && !pipeN && !D.bCur.proj,
+    kosong:     !agT && !tot && !pipeN && !D.bCur.proj,
   };
 }
 
@@ -3701,34 +3443,6 @@ function buildCrossInsight(L, month){
     put(A,'Data',`<b>${kosong.length} brand belum ada data ${insEsc(month)}</b> sama sekali: ${kosong.map(x=>insEsc(x.M.brand)).join(', ')}. Laporan portfolio belum utuh.`);
   if(!ada.length){ return {sudah:S,perhatian:W,aksi:A}; }
 
-  /* ── Sistemik vs brand-specific: Reach ── */
-  const rd = has('reachDelta');
-  if(rd.length >= 2){
-    const turun = rd.filter(x=>x.M.reachDelta < 0);
-    const rasio = turun.length / rd.length;
-    if(rasio >= XB.systemic && turun.length >= 2)
-      put(A,'Sosmed',`<b>Reach turun di ${turun.length}/${rd.length} brand</b> — pola serempak, kemungkinan faktor platform/musiman, bukan salah eksekusi satu brand. Perlu strategi konten level holding.`);
-    else if(turun.length === 1)
-      put(W,'Sosmed',`Reach turun hanya di <b>${insEsc(turun[0].M.brand)}</b> (${Math.round(turun[0].M.reachDelta)}%) sementara brand lain naik — isu spesifik brand itu, bukan platform.`);
-    else if(!turun.length)
-      put(S,'Sosmed',`Reach naik di semua ${rd.length} brand yang ada datanya — momentum portfolio positif.`);
-  }
-
-  /* ── Sistemik vs brand-specific: ER ── */
-  const ed = has('erDelta');
-  if(ed.length >= 2){
-    const turun = ed.filter(x=>x.M.erDelta <= -0.3);
-    if(turun.length/ed.length >= XB.systemic && turun.length >= 2)
-      put(W,'Sosmed',`ER turun di ${turun.length}/${ed.length} brand — engagement melemah menyeluruh, evaluasi format konten lintas brand.`);
-  }
-
-  /* ── Gap ER antar brand ── */
-  const er = has('er');
-  if(er.length >= 2){
-    const b=best('er',er), w=worst('er',er);
-    if(b.M.er - w.M.er >= XB.gapER)
-      put(W,'Sosmed',`Jarak ER lebar: <b>${insEsc(b.M.brand)} ${b.M.er.toFixed(2)}%</b> vs <b>${insEsc(w.M.brand)} ${w.M.er.toFixed(2)}%</b> (beda ${(b.M.er-w.M.er).toFixed(2)}pp). Cek apa yang dilakukan ${insEsc(b.M.brand)} dan tiru ke ${insEsc(w.M.brand)}.`);
-  }
 
   /* ── Gap konversi antar brand ── */
   const cv = has('conv');
@@ -3812,24 +3526,6 @@ function lapAnggaranNote(R, month, nextM){
   return '<div class="note">'+t.join(' ')+'</div>';
 }
 
-// Efisiensi konten: reach & interaksi per post
-function lapEfisiensi(R){
-  const so=R.so, sp=R.sp;
-  if(!so.posts) return '<div class="note">Belum ada konten tercatat di bulan ini.</div>';
-  const eng=(so.likes||0)+(so.comments||0)+(so.shares||0)+(so.saves||0);
-  const engP=(sp.likes||0)+(sp.comments||0)+(sp.shares||0)+(sp.saves||0);
-  const per=(v,n)=>n?Math.round(v/n):0;
-  const cmp=(c,p)=>{ if(!p) return ''; const d=Math.round((c-p)/p*100);
-    return ` <span style="color:${d>=0?'var(--green4)':'var(--red)'};font-size:11px">${d>=0?'▲':'▼'} ${Math.abs(d)}%</span>`; };
-  return `<div class="kpis" style="margin-top:8px">
-    <div class="kpi"><h3>Reach / konten</h3><div class="v num">${fmtNum(per(so.reach,so.posts))}${cmp(per(so.reach,so.posts),per(sp.reach,sp.posts))}</div></div>
-    <div class="kpi"><h3>Interaksi / konten</h3><div class="v num">${fmtNum(per(eng,so.posts))}${cmp(per(eng,so.posts),per(engP,sp.posts))}</div></div>
-    <div class="kpi"><h3>Views / konten</h3><div class="v num">${fmtNum(per(so.views,so.posts))}${cmp(per(so.views,so.posts),per(sp.views,sp.posts))}</div></div>
-    <div class="kpi"><h3>Total interaksi</h3><div class="v num">${fmtNum(eng)}${cmp(eng,engP)}</div></div>
-  </div>
-  <div class="note">Efisiensi konten = hasil dibagi jumlah posting. Naiknya angka ini berarti konten makin efektif, bukan sekadar makin banyak.</div>`;
-}
-
 // Tabel agenda: yang belum selesai diutamakan (telat → mepet → sisanya)
 function lapAgendaTable(R){
   if(!R.ag.length) return '<div class="note">Belum ada agenda di bulan ini.</div>';
@@ -3877,13 +3573,6 @@ function lapBrandData(brand, month, prevM, nextM){
   const ag = ((agendaData&&agendaData.detail)||[]).filter(x=>x.brand===brand && x.bulan===month);
   const agDone=ag.filter(x=>x.status==='Selesai').length, agProg=ag.filter(x=>x.status==='On Progress').length, agPlan=ag.length-agDone-agProg;
 
-  const mkCur=((mktData&&mktData.rows)||[]).filter(r=>r.brand===brand && r.month===month);
-  const mkPrv=((mktData&&mktData.rows)||[]).filter(r=>r.brand===brand && r.month===prevM);
-  const soc=a=>({reach:sumK(a,'reach'),views:sumK(a,'views'),follows:sumK(a,'follows'),er:avgK(a,'avgER'),
-                 posts:sumK(a,'posts'),likes:sumK(a,'likes'),comments:sumK(a,'comments'),
-                 shares:sumK(a,'shares'),saves:sumK(a,'saves'),
-                 storyER:a.some(r=>r.storyER!=null)?avgK(a.filter(r=>r.storyER!=null),'storyER'):null});
-  const so=soc(mkCur), sp=soc(mkPrv);
 
   const bud=a=>({est:sumK(a,'est'),proj:sumK(a,'proj'),act:sumK(a,'act')});
   const bCur=bud(((finData&&finData.rows)||[]).filter(r=>r.brand===brand && r.month===month));
@@ -3911,7 +3600,7 @@ function lapBrandData(brand, month, prevM, nextM){
   const agOverdue=agBelum.filter(x=>x.sisaHari!=null&&x.sisaHari<0).sort((a,b)=>a.sisaHari-b.sisaHari);
   const agDueSoon=agBelum.filter(x=>x.sisaHari!=null&&x.sisaHari>=0&&x.sisaHari<=INS.dueSoon).sort((a,b)=>a.sisaHari-b.sisaHari);
 
-  const insData = { brand, month, prevM, nextM, bCur, bNext, so, sp,
+  const insData = { brand, month, prevM, nextM, bCur, bNext,
     ag, agDone, agProg, agLabel: statusLabel,
     inqMonth, inqPipeline, inqDealMo:inqW, inqCancelMo:inqL, inqTestN,
     inqQuo:inqQ, inqSamp:inqS,
@@ -3919,7 +3608,7 @@ function lapBrandData(brand, month, prevM, nextM){
     pakaiSales: SALES_BRANDS.includes(brand), sales: spBrandOf(spAktif, brand) };
   if(insData.pakaiSales) insData.inqTestN = 0;
 
-  return { ag, agDone, agProg, agPlan, agBelum, agOverdue, agDueSoon, so, sp, bCur, bNext,
+  return { ag, agDone, agProg, agPlan, agBelum, agOverdue, agDueSoon, bCur, bNext,
            inq, inqMonth, inqPipeline, inqQ, inqS, inqW, inqL, inqTestN, insData };
 }
 
@@ -4276,9 +3965,6 @@ function renderPortfolio(month, year, prevM, nextM, SP){
   const tEst=T('est'), tProj=T('proj'), tAct=T('act'), tPipe=T('pipeRp'), tDeal=T('dealRp');
   const agTot=L.reduce((s,x)=>s+x.M.agT,0), agDone=L.reduce((s,x)=>s+x.P.agDone,0);
   const inqTot=L.reduce((s,x)=>s+x.M.inqTot,0), dealN=L.reduce((s,x)=>s+(x.M.dealN||0),0);
-  const erVals=L.filter(x=>x.M.er!=null);
-  const avgER=erVals.length?erVals.reduce((s,x)=>s+x.M.er,0)/erVals.length:0;
-  const tReach=L.reduce((s,x)=>s+x.M.reach,0);
 
   const X = buildCrossInsight(L, month);
   const opt=(arr,sel)=>arr.map(v=>`<option ${v===sel?'selected':''}>${v}</option>`).join('');
@@ -4298,7 +3984,6 @@ function renderPortfolio(month, year, prevM, nextM, SP){
         <div class="bcard"><h3>Budget Proyeksi</h3><div class="big" style="font-size:19px">${fmtRp(tProj)}</div><div class="biglbl">Budget disepakati ${fmtRp(tEst)}</div></div>
         <div class="bcard"><h3>Budget Aktual</h3><div class="big" style="font-size:19px">${fmtRp(tAct)}</div><div class="biglbl">${tProj?Math.round(tAct/tProj*100):0}% dari proyeksi</div></div>
         <div class="bcard"><h3>Agenda Selesai</h3><div class="big">${agDone}/${agTot}</div><div class="biglbl">${agTot?Math.round(agDone/agTot*100):0}% selesai</div></div>
-        <div class="bcard"><h3>Total Reach</h3><div class="big" style="font-size:19px">${fmtNum(tReach)}</div><div class="biglbl">Avg ER ${avgER.toFixed(2)}%</div></div>
         <div class="bcard"><h3>Inquiry</h3><div class="big">${inqTot}</div><div class="biglbl">${dealN} deal · ${inqTot?Math.round(dealN/inqTot*100):0}% konversi</div></div>
         <div class="bcard"><h3>Pipeline Berjalan</h3><div class="big" style="font-size:19px">${fmtRp(tPipe)}</div><div class="biglbl">Deal masuk ${fmtRp(tDeal)}</div></div>
       </div>
@@ -4335,7 +4020,6 @@ function exportPortfolioExcel(){
   const n=v=>v==null?'':Math.round(v*100)/100;
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(L.map(x=>({
     Brand:x.brand, 'Agenda Total':x.M.agT, 'Agenda Selesai %':n(x.M.doneRate),
-    'Reach':x.M.reach, 'Reach Δ %':n(x.M.reachDelta), 'Avg ER %':n(x.M.er),
     'Inquiry':x.M.inqTot, 'Konversi %':n(x.M.conv), 'Pipeline':x.M.pipeRp, 'Deal Rp':x.M.dealRp,
     'Est':x.M.est, 'Proyeksi':x.M.proj, 'Aktual':x.M.act, 'Serapan %':n(x.M.serapan),
     'Butuh Aksi':x.R.aksi.length, 'Perlu Perhatian':x.R.perhatian.length,
@@ -4375,13 +4059,12 @@ async function renderLaporan(){
   lapNotes = await fetchLaporanNotes(f.brand, f.month, year);
 
   const P = lapBrandData(f.brand, f.month, prevM, nextM);
-  const { ag, agDone, agProg, agPlan, so, sp, bCur, bNext, inq, inqQ, inqS, inqW, inqL, insData } = P;
+  const { ag, agDone, agProg, agPlan, bCur, bNext, inq, inqQ, inqS, inqW, inqL, insData } = P;
   const dlt=(c,p,pct)=>{const d=c-p,up=d>=0;const v=pct?((d>=0?'+':'')+d.toFixed(2)+'pp'):((d>=0?'+':'')+fmtNum(Math.round(d)));return `<span style="color:${up?'var(--green4)':'var(--red)'};font-size:12px">${up?'▲':'▼'} ${v}</span>`;};
 
-  lapReport = { brand:f.brand, month:f.month, year, ag, agDone, agProg, agPlan, so, sp, prevM, bCur, bNext, nextM, inqQ, inqS, inqW, inqL, sales: insData.sales };
+  lapReport = { brand:f.brand, month:f.month, year, ag, agDone, agProg, agPlan, prevM, bCur, bNext, nextM, inqQ, inqS, inqW, inqL, sales: insData.sales };
 
   const opt=(arr,sel)=>arr.map(v=>`<option ${v===sel?'selected':''}>${v}</option>`).join('');
-  const soRow=(lbl,c,p,pct)=>`<tr><td>${lbl}</td><td class="r num">${pct?p.toFixed(2)+'%':fmtNum(p)}</td><td class="r num">${pct?c.toFixed(2)+'%':fmtNum(c)}</td><td class="r">${dlt(c,p,pct)}</td></tr>`;
 
   $('#content').innerHTML = `
     <div class="toolbar">
@@ -4401,20 +4084,6 @@ async function renderLaporan(){
       </tbody></table></div>
       ${lapAnggaranNote(P, f.month, nextM)}
 
-      <div class="section-title">📊 Sosmed ${f.month} vs ${prevM}</div>
-      <div class="tablewrap"><table><thead><tr><th>Metrik</th><th class="r">${prevM}</th><th class="r">${f.month}</th><th class="r">Perubahan</th></tr></thead><tbody>
-        ${soRow('Konten diposting',so.posts,sp.posts,false)}
-        ${soRow('Jangkauan (Reach)',so.reach,sp.reach,false)}
-        ${soRow('Tayangan (Views)',so.views,sp.views,false)}
-        ${soRow('Likes',so.likes,sp.likes,false)}
-        ${soRow('Komentar',so.comments,sp.comments,false)}
-        ${soRow('Shares',so.shares,sp.shares,false)}
-        ${soRow('Saves',so.saves,sp.saves,false)}
-        ${soRow('Follower baru',so.follows,sp.follows,false)}
-        ${soRow('Avg ER',so.er,sp.er,true)}
-        ${so.storyER!=null||sp.storyER!=null?soRow('Story ER',so.storyER||0,sp.storyER||0,true):''}
-      </tbody></table></div>
-      ${lapEfisiensi(P)}
 
       <div class="section-title">📌 Agenda ${f.month}</div>
       <div class="brandgrid">
@@ -4480,8 +4149,6 @@ function exportLaporanExcel(){
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([
     {Bagian:'Brand',Nilai:R.brand},{Bagian:'Bulan',Nilai:R.month+' '+R.year},
     {Bagian:'Agenda Total',Nilai:R.ag.length},{Bagian:'Agenda Selesai',Nilai:R.agDone},{Bagian:'Agenda On Progress',Nilai:R.agProg},{Bagian:'Agenda Planned',Nilai:R.agPlan},
-    {Bagian:'Reach '+R.month,Nilai:R.so.reach},{Bagian:'Reach '+R.prevM,Nilai:R.sp.reach},
-    {Bagian:'Views '+R.month,Nilai:R.so.views},{Bagian:'Avg ER '+R.month,Nilai:R.so.er.toFixed(2)+'%'},
     {Bagian:'Budget '+R.month+' Proyeksi',Nilai:R.bCur.proj},{Bagian:'Budget '+R.month+' Aktual',Nilai:R.bCur.act},
     {Bagian:'Budget '+R.nextM+' Proyeksi',Nilai:R.bNext.proj},
     ...(R.sales ? (R.sales.ok ? [
