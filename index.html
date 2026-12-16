@@ -4280,30 +4280,6 @@ function renderPortfolio(month, year, prevM, nextM, SP){
   const avgER=erVals.length?erVals.reduce((s,x)=>s+x.M.er,0)/erVals.length:0;
   const tReach=L.reduce((s,x)=>s+x.M.reach,0);
 
-  // Sorot nilai terbaik (hijau) & terburuk (merah) per kolom
-  const pick=(k,dir)=>{ const v=L.filter(x=>x.M[k]!=null).map(x=>x.M[k]); if(v.length<2) return [null,null];
-    return dir>0 ? [Math.max(...v), Math.min(...v)] : [Math.min(...v), Math.max(...v)]; };
-  const cell=(val,k,fmt,dir)=>{
-    if(val==null) return '<td class="r muted">—</td>';
-    const [b,w]=pick(k,dir||1);
-    const col = val===b ? 'var(--green4)' : val===w ? 'var(--red)' : '';
-    return `<td class="r num" style="${col?'color:'+col+';font-weight:700':''}">${fmt(val)}</td>`;
-  };
-  const pc=v=>Math.round(v)+'%', pp=v=>v.toFixed(2)+'%', sg=v=>(v>=0?'+':'')+Math.round(v)+'%';
-
-  const rows = L.map(x=>{
-    const M=x.M;
-    if(M.kosong) return `<tr><td><b>${M.brand}</b></td><td colspan="7" class="muted">Belum ada data ${month}</td></tr>`;
-    return `<tr><td><b>${M.brand}</b></td>
-      ${cell(M.doneRate,'doneRate',pc,1)}
-      ${cell(M.reachDelta,'reachDelta',sg,1)}
-      ${cell(M.er,'er',pp,1)}
-      ${cell(M.conv,'conv',pc,1)}
-      <td class="r num">${fmtRp(M.pipeRp)}</td>
-      ${cell(M.serapan,'serapan',pc,-1)}
-      <td class="r num" style="${x.R.aksi.length>=3?'color:var(--red);font-weight:700':''}">${x.R.aksi.length}</td></tr>`;
-  }).join('');
-
   const X = buildCrossInsight(L, month);
   const opt=(arr,sel)=>arr.map(v=>`<option ${v===sel?'selected':''}>${v}</option>`).join('');
 
@@ -4331,13 +4307,6 @@ function renderPortfolio(month, year, prevM, nextM, SP){
          `${month} ${year} — ${X.sudah.length} berjalan baik · ${X.perhatian.length} perlu perhatian · ${X.aksi.length} butuh aksi`,
          X,
          'Membandingkan 4 brand di bulan yang sama. Fokusnya memisahkan masalah <b>sistemik</b> (kena banyak brand) dari masalah <b>satu brand</b> — supaya keputusan holding tidak salah sasaran.')}
-
-      <div class="section-title">📊 Perbandingan Brand — ${month}</div>
-      <div class="tablewrap"><table>
-        <thead><tr><th>Brand</th><th class="r">Agenda Selesai</th><th class="r">Reach vs ${prevM}</th><th class="r">Avg ER</th><th class="r">Konversi</th><th class="r">Pipeline</th><th class="r">Serapan</th><th class="r">Butuh Aksi</th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table></div>
-      <div class="ins-foot"><b style="color:var(--green4)">Hijau</b> = terbaik di kolomnya · <b style="color:var(--red)">Merah</b> = terendah. Serapan dinilai terbalik: makin dekat 100% makin baik, jadi hijau = paling terkendali.</div>
 
       ${spPortfolioHtml(SP, month)}
 
