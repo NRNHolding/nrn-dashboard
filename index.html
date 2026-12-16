@@ -556,6 +556,20 @@ table thead th{cursor:pointer;user-select:none}.sort-ind{opacity:.55;font-size:.
 .spb{background:var(--white);border:1px solid var(--cream2);border-radius:12px;
   padding:13px 15px;box-shadow:var(--shadow);margin-bottom:11px}
 .spbh{font-size:13px;font-weight:700;color:var(--text);margin-bottom:9px}
+/* Donat per brand. Satu keluarga warna terang->gelap mengikuti urutan tahap,
+   bukan empat warna brand: empat warna itu sudah pernah gagal uji buta warna,
+   dan tahap pipeline memang berurutan jadi gelap-terang membawa arti. */
+.spchips{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin:0 0 10px}
+.toolbar.tbrandatas{margin-bottom:14px}
+.spchips .lbl{font-size:10px;letter-spacing:.07em;text-transform:uppercase;
+  color:var(--text3);font-weight:700;margin-right:3px}
+.spdn{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.spdw{position:relative;flex:none;line-height:0}
+.spdc{position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;line-height:1.1}
+.spdl{flex:1;min-width:228px}
+.spdlr{display:flex;align-items:center;gap:8px;font-size:11.5px;margin-bottom:6px}
+.spsw{width:10px;height:10px;border-radius:2px;flex:none}
 .spbh .spdr{font-weight:400;color:var(--text3);font-size:11.5px}
 .splink{font-weight:400;font-size:11px;color:var(--green3);text-decoration:none;margin-left:6px}
 .splink:hover{text-decoration:underline}
@@ -911,6 +925,15 @@ function dbUmur(iso){
   return Math.floor((Date.now()-t.getTime())/86400000);
 }
 // Ringkasan per brand, dihitung sekali lalu dipakai meter, tabel dan angka atas.
+/* Penyaring brand untuk Agenda Overview. SENGAJA tidak punya chip sendiri:
+   dia ikut baris chip brand yang sudah ada (agendaFilt.brand), yang dipindah
+   ke ATAS halaman supaya satu tombol menyaring seluruh halaman - ringkasan
+   belanja, tabel empat brand, dan daftar checklist sekaligus. Dua baris chip
+   berbeda untuk hal yang sama cuma membingungkan. */
+function dbSaring(br){
+  const p=(typeof agendaFilt==='object' && agendaFilt) ? agendaFilt.brand : '(Semua)';
+  return (!p || p==='(Semua)') ? br : br.filter(b=>b.nama===p);
+}
 function dbPerBrand(){
   const m={};
   dbKartu().forEach(k=>{
@@ -1002,7 +1025,7 @@ function dbKeputusanHtml(){
 }
 /* Meter per brand: tiap baris punya batasnya sendiri, garis tegak = budget. */
 function dbMeterHtml(){
-  const br=dbPerBrand().filter(b=>b.budget>0||b.pakai>0);
+  const br=dbSaring(dbPerBrand().filter(b=>b.budget>0||b.pakai>0));
   if(!br.length) return '<div class="dktu"><div class="dkosong">'
     +'Belum ada budget atau pengeluaran tercatat.</div></div>';
   const mx=Math.max.apply(null,br.map(b=>Math.max(b.budget,b.pakai)))||1;
@@ -1075,7 +1098,7 @@ function dbTrenHtml(){
     +'<span><i style="background:var(--red)"></i>Aktual lewat budget</span></div></div>';
 }
 function dbTabelHtml(){
-  const br=dbPerBrand();
+  const br=dbSaring(dbPerBrand());
   if(!br.length) return '';
   const t=br.reduce((a,b)=>({ag:a.ag+b.agenda,se:a.se+b.selesai,ja:a.ja+b.jalan,
     te:a.te+b.telat,bu:a.bu+b.budget,pa:a.pa+b.pakai,us:a.us+b.usul}),
@@ -1100,7 +1123,8 @@ function dbTabelHtml(){
           :'<span class="dnum" style="color:var(--text3)">\u2014</span>')+'</td>'
         +'<td class="r dnum">'+(b.usul?ag3Pendek(b.usul):'\u2014')+'</td></tr>';
     }).join('')
-    +'<tr style="background:var(--cream)"><td><b>Semua brand</b></td><td></td>'
+    +'<tr style="background:var(--cream)"><td><b>'
+      +(agendaFilt.brand==='(Semua)'?'Semua brand':bpEsc(agendaFilt.brand))+'</b></td><td></td>'
     +'<td class="r dnum"><b>'+t.ag+'</b></td><td class="r dnum"><b>'+t.se+'</b></td>'
     +'<td class="r dnum"><b>'+t.ja+'</b></td><td class="r dnum"><b>'+t.te+'</b></td>'
     +'<td class="r dnum"><b>'+(t.bu?ag3Pendek(t.bu):'\u2014')+'</b></td>'
@@ -1201,12 +1225,15 @@ function renderAgenda(){
   const opt=(arr,sel)=>arr.map(v=>`<option ${v===sel?'selected':''}>${v}</option>`).join('');
   let rows = D.detail.filter(d =>
     (f.brand==='(Semua)'||d.brand===f.brand)&&(f.bulan==='(Semua)'||d.bulan===f.bulan)&&(f.status==='(Semua)'||statusLabel(d.status)===f.status));
+  const chipBrand = `<div class="toolbar tbrandatas"><span class="fgrp fgrpb">`
+    + `<span class="lbl">Brand</span><span class="fbg">` + brandOpts.map(v=>
+        `<button class="fb ${v===f.brand?'on':''}" data-fb="${bpEsc(v)}">${bpEsc(v)}</button>`
+      ).join('') + `</span></span></div>`;
   $('#content').innerHTML = `
+    ${chipBrand}
     ${dbRingkasHtml()}
     <div class="section-title" style="margin-top:26px">📑 Checklist &amp; Deadline</div>
     <div class="toolbar">
-      <span class="fgrp fgrpb"><span class="lbl">Brand</span><span class="fbg">${brandOpts.map(v=>
-        `<button class="fb ${v===f.brand?'on':''}" data-fb="${bpEsc(v)}">${bpEsc(v)}</button>`).join('')}</span></span>
       <span class="fgrp"><span class="lbl">Bulan</span><select id="fBulan">${opt(bulanSet,f.bulan)}</select></span>
       <span class="fgrp"><span class="lbl">Status</span><select id="fStatus">${opt(statusOpts,f.status)}</select></span>
       <span style="flex:1"></span>
@@ -4088,6 +4115,42 @@ function spKpi(L){
 /* Corong per tahap. Satu hue, panjang batang yang membedakan — empat warna
    brand pernah gagal uji buta warna, jadi jangan diulang di sini. Angka selalu
    ditulis sebagai teks supaya batang tidak jadi satu-satunya pembawa makna. */
+const SP_RAMP=['#8fd0d3','#46a7ac','#1f7b80','#14565a','#0b3b3e'];
+let spBrandPilih='(Semua)';
+function spDonatSvg(t, sz, tebal){
+  const tot=t.reduce((a,x)=>a+x.jumlah,0); if(!tot) return '';
+  const r=(sz-tebal)/2, k=2*Math.PI*r; let off=0;
+  const seg=t.map((x,i)=>{
+    const p=x.jumlah/tot*k, dash=Math.max(p-2,0.6);
+    const el='<circle cx="'+(sz/2)+'" cy="'+(sz/2)+'" r="'+r+'" fill="none" stroke="'
+      +SP_RAMP[i%SP_RAMP.length]+'" stroke-width="'+tebal+'" stroke-dasharray="'+dash+' '+(k-dash)
+      +'" stroke-dashoffset="'+(-off)+'" transform="rotate(-90 '+(sz/2)+' '+(sz/2)+')"></circle>';
+    off+=p; return el;
+  }).join('');
+  return '<svg width="'+sz+'" height="'+sz+'" viewBox="0 0 '+sz+' '+sz+'" role="img" aria-label="'
+    +tot+' order berjalan, dibagi per tahap">'+seg+'</svg>';
+}
+/* Donat membagi menurut JUMLAH order. Nilai rupiah tetap ditulis di tiap baris
+   keterangan, karena irisan terkecil bisa saja yang paling besar nilainya -
+   di Radja, Sampling 6 order memegang Rp 4,4 M sementara PO 48 order Rp 1,3 M. */
+function spDonat(b){
+  const semua=b.perTahap||[];
+  const tutup=semua.filter(x=>/^(selesai|batal)$/i.test(x.tahap)&&x.jumlah);
+  const t=semua.filter(x=>x.jumlah&&!/^(selesai|batal)$/i.test(x.tahap));
+  const kaki=tutup.length?'<div class="spkaki">'+tutup.map(x=>escS(x.tahap)+' <b>'+x.jumlah+'</b>').join(' \u00b7 ')+'</div>':'';
+  if(!t.length) return '<div class="ins-foot">Tidak ada order di tahap berjalan.</div>'+kaki;
+  const tot=t.reduce((a,x)=>a+x.jumlah,0);
+  const leg=t.map((x,i)=>'<div class="spdlr"><span class="spsw" style="background:'
+    +SP_RAMP[i%SP_RAMP.length]+'"></span><span style="flex:1">'+escS(x.tahap)+'</span>'
+    +'<b class="num">'+x.jumlah+'</b>'
+    +(x.nilai?'<span class="spdr num" style="min-width:52px;text-align:right">'+ag3Pendek(x.nilai)+'</span>':'')
+    +(x.macet?'<span class="sp-bad num" style="min-width:60px;text-align:right">'+x.macet+' macet</span>':'')
+    +'</div>').join('');
+  return '<div class="spdn"><div class="spdw">'+spDonatSvg(t,124,21)
+    +'<div class="spdc"><span class="num" style="font-size:23px;font-weight:700">'+tot+'</span>'
+    +'<span class="spdr" style="font-size:10.5px">berjalan</span></div></div>'
+    +'<div class="spdl">'+leg+'</div></div>'+kaki;
+}
 function spCorong(b){
   const semua=b.perTahap||[];
   // Tahap tertutup DIKELUARKAN dari corong. Kalau ikut, batang terpanjang
@@ -4105,6 +4168,15 @@ function spCorong(b){
     +'<span class="spvl"><b>'+x.jumlah+'</b>'+(x.nilai?' <span class="spdr">\u00b7 '+ag3Pendek(x.nilai)+'</span>':'')
     +(x.macet?' <span class="sp-bad">\u26a0 '+x.macet+' macet</span>':'')+'</span></div>').join('')+'</div>'+kaki;
 }
+/* Baris chip penyaring brand. Dipakai di tab Sales Pipeline dan di Agenda
+   Overview. Menyaring DI TEMPAT - tidak melompat ke tab lain, karena yang
+   dicari orang di sini adalah satu brand saja, bukan pindah halaman. */
+function spChipsHtml(nama, aktif, attr){
+  return '<div class="spchips"><span class="lbl">Brand</span>'
+    +['(Semua)'].concat(nama).map(n=>'<button type="button" class="tab'
+      +(n===aktif?' on':'')+'" '+attr+'="'+escS(n)+'">'
+      +escS(n==='(Semua)'?'Semua':n)+'</button>').join('')+'</div>';
+}
 function spPerBrandHtml(L){
   return L.map(b=>{
     if(!b.ok) return '<div class="spb"><div class="spbh">'+escS(b.brand||b.name)
@@ -4118,7 +4190,7 @@ function spPerBrandHtml(L){
       +' \u00b7 konversi '+konv+'</span>'
       +(b.url?' <a class="splink" href="'+escS(b.url)+'" target="_blank" rel="noopener noreferrer">'
         +escS(b.urlLabel||'buka sheet')+' \u2192</a>':'')
-      +'</div>'+spCorong(b)
+      +'</div>'+spDonat(b)
       +(b.macetTakTerhitung?'<div class="spcat">Dari revolt-web: tidak ada batas hari per tahap'
         +' dan tidak ada PIC, jadi \u201cmacet\u201d dan daftar PIC tidak dihitung \u2014 bukan nol,'
         +' melainkan tidak tersedia. Konversi juga tidak dinilai, karena yang ditarik'
@@ -4145,14 +4217,22 @@ function renderSales(){
   // bercerita sama, dan Revolt jatuh ke keterangan di bawah, bukan kartu nol.
   const L = (SP.bisnis||[]).filter(b => SALES_BRANDS.includes(b.brand));
   const tanpa = BR.filter(x=>!L.some(b=>b.brand===x));
+  // KPI di atas tetap menghitung SEMUA brand: itu angka holding, bukan angka
+  // brand terpilih. Yang disaring hanya kartu per brand di bawahnya.
+  if(spBrandPilih!=='(Semua)' && !L.some(b=>b.brand===spBrandPilih)) spBrandPilih='(Semua)';
+  const Lp = spBrandPilih==='(Semua)' ? L : L.filter(b=>b.brand===spBrandPilih);
   c.innerHTML = spKpi(L)
     + '<div class="section-title">Per brand</div>'
-    + (L.length ? spPerBrandHtml(L) : '<div class="ins-foot">Belum ada brand yang tersambung.</div>')
+    + (L.length ? spChipsHtml(L.map(b=>b.brand), spBrandPilih, 'data-spbrand') : '')
+    + (L.length ? spPerBrandHtml(Lp) : '<div class="ins-foot">Belum ada brand yang tersambung.</div>')
     + (tanpa.length ? '<div class="ins-foot">Tidak memakai Sales Pipeline: '+tanpa.map(escS).join(' \u00b7 ')
         +' \u2014 inquiry mereka dicatat di tempat lain, jadi angkanya bukan nol melainkan tidak berlaku.</div>' : '')
     + '<div class="ins-foot">Rove, Radja &amp; Winddam dibaca lewat hub dari app Sales Pipeline'
     + ' (disimpan 5 menit di sana); Revolt dari order website revolt-web. '
     + 'Tekan Refresh untuk menarik ulang. <a href="'+SALES_APP+'" target="_blank" rel="noopener noreferrer">Buka app \u2192</a></div>';
+  c.querySelectorAll('[data-spbrand]').forEach(x=>x.onclick=()=>{
+    spBrandPilih=x.dataset.spbrand; renderSales();
+  });
 }
 
 function renderPortfolio(month, year, prevM, nextM, SP){
