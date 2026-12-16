@@ -423,8 +423,8 @@ table thead th{cursor:pointer;user-select:none}.sort-ind{opacity:.55;font-size:.
 .djd .sp{flex:1}
 .djd .kecil{font-size:10.5px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--text3)}
 .dktu{background:var(--white);border:1px solid var(--cream2);border-radius:12px;box-shadow:var(--shadow)}
-.dkisi{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
-@media(max-width:900px){.dkisi{grid-template-columns:1fr}}
+.dkisi{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+@media(max-width:900px){.dkisi{grid-template-columns:minmax(0,1fr)}}
 .dkosong{padding:22px 16px;text-align:center;color:var(--text3);font-size:13px}
 .dkosong b{display:block;color:var(--green4);font-size:14px;margin-bottom:3px}
 .dnum{font-family:'IBM Plex Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
@@ -488,13 +488,14 @@ table thead th{cursor:pointer;user-select:none}.sort-ind{opacity:.55;font-size:.
   .dmtr .ang{text-align:left;white-space:normal}}
 
 /* batang per jenis */
-.dbrr{display:grid;grid-template-columns:106px 1fr 100px;gap:11px;align-items:center;padding:7px 15px}
+.dbrr{display:grid;grid-template-columns:106px minmax(0,1fr) auto;gap:11px;align-items:center;padding:7px 15px}
 .dbrr .bar{height:16px;border-radius:0 4px 4px 0;background:var(--gold);min-width:2px}
 .dbrr .ang{font-size:12px;text-align:right;color:var(--text2);white-space:nowrap}
 .dbrr .ang b{color:var(--text);font-weight:600}
 .dkat{font-size:9.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;
   padding:3px 8px;border-radius:6px;display:inline-block}
-@media(max-width:620px){.dbrr{grid-template-columns:90px 1fr 74px;gap:8px;padding:6px 11px}}
+@media(max-width:620px){.dbrr{grid-template-columns:84px minmax(0,1fr) auto;gap:8px;padding:6px 11px}
+  .dbrr .ang{font-size:11px}}
 
 /* batang per bulan */
 .dtren{padding:15px 15px 9px}
@@ -515,7 +516,15 @@ table thead th{cursor:pointer;user-select:none}.sort-ind{opacity:.55;font-size:.
   vertical-align:-1px;font-style:normal}
 
 /* tabel */
-.dtbb{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.dtbb{overflow-x:auto;-webkit-overflow-scrolling:touch;
+  background-image:linear-gradient(to right,var(--white),rgba(255,255,255,0) 14px),
+    linear-gradient(to left,var(--white),rgba(255,255,255,0) 14px),
+    linear-gradient(to right,rgba(16,20,24,.09),rgba(16,20,24,0) 9px),
+    linear-gradient(to left,rgba(16,20,24,.09),rgba(16,20,24,0) 9px);
+  background-position:0 0,100% 0,0 0,100% 0;
+  background-repeat:no-repeat;
+  background-size:22px 100%,22px 100%,11px 100%,11px 100%;
+  background-attachment:local,local,scroll,scroll}
 .dtb{width:100%;border-collapse:collapse;font-size:13px}
 .dtb th{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);
   text-align:left;padding:10px 12px;border-bottom:1px solid var(--cream2);font-weight:700;white-space:nowrap}
