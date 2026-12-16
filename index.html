@@ -4342,7 +4342,17 @@ async function gateLogin(){
     const d = await r.json();
     if(!d.success){ err.textContent = d.error || 'Password salah.'; err.className='gateErr show'; return; }
     BOD_PW = pw;
-    agendaData = d; // sudah kebawa dari login
+    // JANGAN pakai muatan dari getAgenda. Endpoint itu warisan era Trello:
+    // ia membaca _Accomplishment_Data dan mengembalikan `detail` tanpa
+    // `kartu` sama sekali. Memakainya membuat agendaData terisi tapi cacat,
+    // sehingga load() melewati pengambilan ulang (syaratnya !agendaData) dan
+    // SEMUA yang membaca agendaData.kartu jadi nol — KPI atas, belanja per
+    // brand, kelengkapan data — sementara Timeline tetap terisi karena ia
+    // satu-satunya yang membaca `detail`.
+    // Dibiarkan null supaya load() menariknya lewat getAgendaHub, sumber
+    // agenda satu-satunya sekarang. getAgenda di atas tetap dipakai HANYA
+    // sebagai pemeriksa password, supaya jalur masuk tidak ikut berubah.
+    agendaData = null;
     sessionStorage.setItem('nrn_bod_pw', pw);
     $('#gate').style.display='none';
     renderTabs(); load();
