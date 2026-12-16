@@ -2703,7 +2703,7 @@ function buildInsight(D){
   }
 
   /* ═══ SALES PIPELINE ═══
-     Brand di Sales Pipeline (Rove, Radja, Revolt, Winddam) mencatat inquiry di app itu, bukan di
+     Brand di Sales Pipeline (Rove, Radja, Winddam) mencatat inquiry di app itu, bukan di
      daftar inquiry hub. Untuk brand itu bagian Inquiry diganti angka ringkas dari
      app tsb (D.sales); daftar inquiry hub tidak dinilai sama sekali. */
   if(D.pakaiSales){ insSales(D, put, S, W, A); return { sudah:S, perhatian:W, aksi:A }; }
@@ -3861,7 +3861,13 @@ let lapPortfolio = null;
    tampil — bagian ini cuma berisi catatan. */
 const SALES_APP = 'https://sales-pipeline.nrntimotius.workers.dev/';
 // Brand yang mencatat inquiry di Sales Pipeline: untuk mereka, daftar inquiry hub TIDAK dipakai di Laporan.
-const SALES_BRANDS = ['Rove Gifts','Radja Leather','Revolt Industry','Winddam ID'];
+// Revolt Industry SENGAJA tidak di sini. Sheet Sales Pipeline-nya ada tapi kosong,
+// sementara inquiry Revolt yang sesungguhnya masuk lewat form website dan sudah
+// ditarik hub ke daftar inquiry (110 dari 112 baris Revolt bertanda source='web',
+// Rp 133 jt). Selama Revolt ada di daftar ini, pakaiSales=true membuat Laporan
+// MENGABAIKAN daftar inquiry hub untuk brand itu — jadi 110 baris itu tidak pernah
+// terlihat, dan yang tampil justru nol dari sheet yang memang kosong.
+const SALES_BRANDS = ['Rove Gifts','Radja Leather','Winddam ID'];
 const spCache = {};
 let spAktif = null;   // ringkasan bulan yang sedang ditampilkan (diisi renderLaporan)
 function spBrandOf(SP, brand){
@@ -4004,7 +4010,10 @@ function renderSales(){
       + '<div class="ins-foot">App-nya ada di <a href="'+SALES_APP+'" target="_blank" rel="noopener noreferrer">'+SALES_APP+'</a>.</div>';
     return;
   }
-  const L = SP.bisnis||[];
+  // Hub mengembalikan semua brand yang punya sheet, termasuk yang tidak kita
+  // anggap memakai Sales Pipeline. Disaring di sini supaya tab ini dan Laporan
+  // bercerita sama, dan Revolt jatuh ke keterangan di bawah, bukan kartu nol.
+  const L = (SP.bisnis||[]).filter(b => SALES_BRANDS.includes(b.brand));
   const tanpa = BR.filter(x=>!L.some(b=>b.brand===x));
   c.innerHTML = spKpi(L)
     + '<div class="section-title">Per brand</div>'
@@ -4069,9 +4078,9 @@ function renderPortfolio(month, year, prevM, nextM, SP){
       <div class="section-title">📄 Laporan Portfolio — Semua Brand · ${month} ${year}</div>
 
       <div class="brandgrid">
-        <div class="bcard"><h3>Anggaran Proyeksi</h3><div class="big" style="font-size:19px">${fmtRp(tProj)}</div><div class="biglbl">Budget disepakati ${fmtRp(tEst)}</div></div>
-        <div class="bcard"><h3>Anggaran Aktual</h3><div class="big" style="font-size:19px">${fmtRp(tAct)}</div><div class="biglbl">${tProj?Math.round(tAct/tProj*100):0}% dari proyeksi</div></div>
-        <div class="bcard"><h3>Agenda Done</h3><div class="big">${agDone}/${agTot}</div><div class="biglbl">${agTot?Math.round(agDone/agTot*100):0}% selesai</div></div>
+        <div class="bcard"><h3>Budget Proyeksi</h3><div class="big" style="font-size:19px">${fmtRp(tProj)}</div><div class="biglbl">Budget disepakati ${fmtRp(tEst)}</div></div>
+        <div class="bcard"><h3>Budget Aktual</h3><div class="big" style="font-size:19px">${fmtRp(tAct)}</div><div class="biglbl">${tProj?Math.round(tAct/tProj*100):0}% dari proyeksi</div></div>
+        <div class="bcard"><h3>Agenda Selesai</h3><div class="big">${agDone}/${agTot}</div><div class="biglbl">${agTot?Math.round(agDone/agTot*100):0}% selesai</div></div>
         <div class="bcard"><h3>Total Reach</h3><div class="big" style="font-size:19px">${fmtNum(tReach)}</div><div class="biglbl">Avg ER ${avgER.toFixed(2)}%</div></div>
         <div class="bcard"><h3>Inquiry</h3><div class="big">${inqTot}</div><div class="biglbl">${dealN} deal · ${inqTot?Math.round(dealN/inqTot*100):0}% konversi</div></div>
         <div class="bcard"><h3>Pipeline Berjalan</h3><div class="big" style="font-size:19px">${fmtRp(tPipe)}</div><div class="biglbl">Deal masuk ${fmtRp(tDeal)}</div></div>
@@ -4084,7 +4093,7 @@ function renderPortfolio(month, year, prevM, nextM, SP){
 
       <div class="section-title">📊 Perbandingan Brand — ${month}</div>
       <div class="tablewrap"><table>
-        <thead><tr><th>Brand</th><th class="r">Agenda Done</th><th class="r">Reach vs ${prevM}</th><th class="r">Avg ER</th><th class="r">Konversi</th><th class="r">Pipeline</th><th class="r">Serapan</th><th class="r">Butuh Aksi</th></tr></thead>
+        <thead><tr><th>Brand</th><th class="r">Agenda Selesai</th><th class="r">Reach vs ${prevM}</th><th class="r">Avg ER</th><th class="r">Konversi</th><th class="r">Pipeline</th><th class="r">Serapan</th><th class="r">Butuh Aksi</th></tr></thead>
         <tbody>${rows}</tbody>
       </table></div>
       <div class="ins-foot"><b style="color:var(--green4)">Hijau</b> = terbaik di kolomnya · <b style="color:var(--red)">Merah</b> = terendah. Serapan dinilai terbalik: makin dekat 100% makin baik, jadi hijau = paling terkendali.</div>
@@ -4115,7 +4124,7 @@ function exportPortfolioExcel(){
   const wb=XLSX.utils.book_new();
   const n=v=>v==null?'':Math.round(v*100)/100;
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(L.map(x=>({
-    Brand:x.brand, 'Agenda Total':x.M.agT, 'Agenda Done %':n(x.M.doneRate),
+    Brand:x.brand, 'Agenda Total':x.M.agT, 'Agenda Selesai %':n(x.M.doneRate),
     'Reach':x.M.reach, 'Reach Δ %':n(x.M.reachDelta), 'Avg ER %':n(x.M.er),
     'Inquiry':x.M.inqTot, 'Konversi %':n(x.M.conv), 'Pipeline':x.M.pipeRp, 'Deal Rp':x.M.dealRp,
     'Est':x.M.est, 'Proyeksi':x.M.proj, 'Aktual':x.M.act, 'Serapan %':n(x.M.serapan),
@@ -4259,11 +4268,11 @@ function exportLaporanExcel(){
   const R=lapReport, wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([
     {Bagian:'Brand',Nilai:R.brand},{Bagian:'Bulan',Nilai:R.month+' '+R.year},
-    {Bagian:'Agenda Total',Nilai:R.ag.length},{Bagian:'Agenda Done',Nilai:R.agDone},{Bagian:'Agenda On Progress',Nilai:R.agProg},{Bagian:'Agenda Planned',Nilai:R.agPlan},
+    {Bagian:'Agenda Total',Nilai:R.ag.length},{Bagian:'Agenda Selesai',Nilai:R.agDone},{Bagian:'Agenda On Progress',Nilai:R.agProg},{Bagian:'Agenda Planned',Nilai:R.agPlan},
     {Bagian:'Reach '+R.month,Nilai:R.so.reach},{Bagian:'Reach '+R.prevM,Nilai:R.sp.reach},
     {Bagian:'Views '+R.month,Nilai:R.so.views},{Bagian:'Avg ER '+R.month,Nilai:R.so.er.toFixed(2)+'%'},
-    {Bagian:'Anggaran '+R.month+' Proyeksi',Nilai:R.bCur.proj},{Bagian:'Anggaran '+R.month+' Aktual',Nilai:R.bCur.act},
-    {Bagian:'Anggaran '+R.nextM+' Proyeksi',Nilai:R.bNext.proj},
+    {Bagian:'Budget '+R.month+' Proyeksi',Nilai:R.bCur.proj},{Bagian:'Budget '+R.month+' Aktual',Nilai:R.bCur.act},
+    {Bagian:'Budget '+R.nextM+' Proyeksi',Nilai:R.bNext.proj},
     ...(R.sales ? (R.sales.ok ? [
       {Bagian:'Inquiry masuk (Sales Pipeline)',Nilai:R.sales.bulan.masuk},{Bagian:'Jadi deal (sampai '+R.sales.dealDari+')',Nilai:R.sales.bulan.deal},
       {Bagian:'Nilai deal',Nilai:R.sales.bulan.nilaiDeal},{Bagian:'Batal',Nilai:R.sales.bulan.batalKohort},
