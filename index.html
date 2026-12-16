@@ -550,29 +550,6 @@ table thead th{cursor:pointer;user-select:none}.sort-ind{opacity:.55;font-size:.
 #dtip.on{opacity:1}
 #dtip b{color:var(--gold2)}
 
-/* Kelengkapan data: berapa yang masih kosong, per brand.
-   Satu hue untuk besaran — panjang batang yang membedakan, bukan warna.
-   Empat warna brand sudah pernah gagal uji buta warna di proyek ini.
-   Angkanya selalu tertulis, jadi tidak ada makna yang cuma dibawa warna. */
-.lkp{background:var(--white);border:1px solid var(--cream3);border-radius:var(--radius);
-  padding:12px 14px;margin:10px 0}
-.lkph{font-size:12.5px;font-weight:700;color:var(--text);margin-bottom:2px}
-.lkph span{font-weight:400;color:var(--text2)}
-.lkpn{font-size:11px;color:var(--text3);margin-bottom:9px}
-.lkpw{overflow-x:auto}
-.lkpt{width:100%;border-collapse:collapse;font-size:11.5px;min-width:430px}
-.lkpt th{text-align:left;font-weight:600;color:var(--text2);font-size:10.5px;
-  text-transform:uppercase;letter-spacing:.03em;padding:0 8px 6px 0;line-height:1.3}
-.lkpt td{padding:7px 8px 7px 0;border-top:1px solid var(--cream2);vertical-align:top}
-.lkpt td.nm{font-weight:600;color:var(--text);white-space:nowrap}
-.lkpt b{font-size:13px;color:var(--text);font-variant-numeric:tabular-nums}
-.lkpt .dr{color:var(--text3);font-size:10.5px}
-.lkpt .ok{color:var(--text3);font-weight:400}
-/* Batang: tipis, ujung membulat, bertumpu pada landasan yang sama panjang. */
-.lkpb{height:5px;border-radius:3px;background:var(--cream3);margin-top:5px;width:72px;max-width:100%;overflow:hidden}
-.lkpb i{display:block;height:100%;border-radius:3px;background:var(--green3)}
-.lkpt .telat{color:var(--red);font-weight:700}
-.lkpt .telat small{display:block;font-weight:400;font-size:10px;color:var(--text2);margin-top:2px}
 @media (pointer: coarse){
   .bprow .g1{ grid-template-columns:26px 152px 110px 1fr 30px; }
   .bprow .g1 .grip{ font-size:17px; min-height:40px; }
@@ -1217,7 +1194,6 @@ function renderAgenda(){
       <button class="tab ${agView==='linimasa'?'on':''}" id="agV2">📈 Linimasa</button>
     </div>
     ${bpRiwHtml()}
-    ${lkpHtml()}
     ${agView==='linimasa' ? renderAgenda3LinimasaBOD()
     : agView==='papan'    ? renderAgendaPapanBOD(rows)
     : renderAgendaHorisonBOD()}`;
@@ -1934,64 +1910,6 @@ document.addEventListener('keydown', function(e){
   }
   bpClose(); e.preventDefault();
 });
-
-/* Kelengkapan data agenda — berapa yang MASIH KOSONG, per brand.
-   Dihitung dari agendaData.kartu langsung, bukan dari bpData: bpData cuma
-   lahir saat Papan dirender, dan Papan bukan lagi tampilan bawaan, jadi
-   membacanya di sini akan memberi nol palsu pada kunjungan pertama.
-   Sengaja TIDAK mengikuti saringan brand/bulan: ini papan skor lintas brand,
-   bukan tampilan jelajah. */
-function lkpHitung(){
-  const hariIni=new Date(); hariIni.setHours(0,0,0,0);
-  const tutup=(st)=>/selesai|batal|cancel/i.test(String(st||''));
-  const semua=(agendaData&&agendaData.kartu)||[];
-  return BR.map(b=>{
-    const k=semua.filter(x=>String(x.brand||'')===b && !x.arsip);
-    const subs=k.reduce((a,x)=>a.concat(x.subs||[]),[]);
-    const buka=subs.filter(x=>!tutup(x.status));
-    return {
-      brand:b, kartu:k.length, subtask:subs.length,
-      tanpaPic:    k.filter(x=>!String(x.pic||'').trim()).length,
-      tanpaBudget: k.filter(x=>!(Number(x.budget)||0)).length,
-      tanpaNominal:subs.filter(x=>!(Number(x.nominal)||0)).length,
-      buka:buka.length,
-      lewat:buka.filter(x=>{
-        if(!x.deadline) return false;
-        const t=new Date(x.deadline+'T00:00:00');
-        return !isNaN(t.getTime()) && t<hariIni;
-      }).length
-    };
-  }).filter(r=>r.kartu||r.subtask);
-}
-function lkpSel(n,total){
-  if(!total) return '<span class="ok">\u2014</span>';
-  if(!n) return '<b class="ok">0</b><span class="dr">/'+total+'</span>'
-    +'<div class="lkpb"><i style="width:0"></i></div>';
-  return '<b>'+n+'</b><span class="dr">/'+total+'</span>'
-    +'<div class="lkpb"><i style="width:'+Math.round(n/total*100)+'%"></i></div>';
-}
-function lkpHtml(){
-  if(!agendaData||!agendaData.kartu) return '';
-  const d=lkpHitung();
-  if(!d.length) return '';
-  const totK=d.reduce((a,r)=>a+r.kartu,0), totS=d.reduce((a,r)=>a+r.subtask,0);
-  if(!totK && !totS) return '';
-  return '<div class="lkp"><div class="lkph">\uD83D\uDCCB Kelengkapan data '
-    +'<span>\u2014 yang masih kosong</span></div>'
-    +'<div class="lkpn">Lintas semua brand, tidak ikut saringan di atas. '
-    +'Angka besar = jumlah yang kosong; batang menunjukkan porsinya.</div>'
-    +'<div class="lkpw"><table class="lkpt"><thead><tr>'
-    +'<th>Brand</th><th>Kartu<br>tanpa PIC</th><th>Kartu<br>tanpa budget</th>'
-    +'<th>Subtask<br>tanpa nominal</th><th>Lewat<br>tenggat</th></tr></thead><tbody>'
-    +d.map(r=>'<tr><td class="nm">'+bpEsc(r.brand)+'</td>'
-      +'<td>'+lkpSel(r.tanpaPic,r.kartu)+'</td>'
-      +'<td>'+lkpSel(r.tanpaBudget,r.kartu)+'</td>'
-      +'<td>'+lkpSel(r.tanpaNominal,r.subtask)+'</td>'
-      +'<td>'+(r.lewat
-          ? '<span class="telat">\u26A0 '+r.lewat+'<small>dari '+r.buka+' terbuka</small></span>'
-          : '<span class="ok">\u2014</span>')+'</td></tr>').join('')
-    +'</tbody></table></div></div>';
-}
 
 function renderAgendaPapanBOD(rows){
   // Bangun ulang setiap kali baris hasil filter berubah — kalau tidak, papan
