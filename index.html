@@ -3896,7 +3896,7 @@ async function fetchSalesBOD(month, year, force){
   return spCache[ym];
 }
 const escS = s => String(s==null?'':s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const spHead = (sub) => `<div class="section-title">💼 Sales Pipeline — Inquiry &amp; Order${sub?' '+sub:''} <span class="muted" style="font-size:12px;font-weight:400">(dari app Sales Pipeline · <a href="${SALES_APP}" target="_blank" rel="noopener">buka ↗</a>)</span></div>`;
+const spHead = (sub, src) => `<div class="section-title">💼 Sales Pipeline — Inquiry &amp; Order${sub?' '+sub:''} <span class="muted" style="font-size:12px;font-weight:400">(${src||spSumberTeks(null)})</span></div>`;
 // Satu brand (Laporan per brand). Brand tanpa Sales Pipeline → kosong.
 function spBrandHtml(SP, brand, month){
   if(!SP) return '';
@@ -3906,15 +3906,15 @@ function spBrandHtml(SP, brand, month){
   if(!b.ok) return spHead(month)+`<div class="ins-foot">${escS(b.error||'Spreadsheet pipeline belum bisa dibaca.')}</div>`;
   const B=b.bulan||{}, tahap=(b.perTahap||[]).filter(x=>x.jumlah), pic=(b.perPic||[]).slice().sort((x,y)=>y.nilai-x.nilai);
   const red=n=>n?' style="color:var(--red);font-weight:700"':'';
-  return spHead(month)+`
+  return spHead(month, spSumberTeks(b))+`
     <div class="brandgrid">
       <div class="bcard"><h3>📋 Inquiry masuk ${month}</h3><div class="big">${B.masuk||0}</div></div>
-      <div class="bcard"><h3>🤝 Jadi deal</h3><div class="big" style="color:var(--green4)">${B.deal||0}</div><div class="biglbl">sampai ${escS(b.dealDari)} · ${B.masuk?Math.round(B.deal/B.masuk*100):0}% · ${fmtRp(B.nilaiDeal)}</div></div>
+      <div class="bcard"><h3>🤝 Jadi deal</h3><div class="big" style="color:var(--green4)">${B.deal||0}</div><div class="biglbl">sampai ${escS(b.dealDari)} · ${b.konvTakBerlaku?'konversi tidak dinilai':(B.masuk?Math.round(B.deal/B.masuk*100):0)+'%'} · ${fmtRp(B.nilaiDeal)}</div></div>
       <div class="bcard"><h3>❌ Batal</h3><div class="big" style="color:var(--red)">${B.batalKohort||0}</div><div class="biglbl">dari inquiry ${month}</div></div>
       <div class="bcard"><h3>✅ Selesai ${month}</h3><div class="big" style="color:var(--green4)">${B.selesai||0}</div><div class="biglbl">${fmtRp(B.nilaiSelesai)}</div></div>
       <div class="bcard"><h3>🔄 Berjalan (hari ini)</h3><div class="big">${b.berjalan}</div><div class="biglbl">${fmtRp(b.nilaiBerjalan)}</div></div>
-      <div class="bcard"><h3>⏳ Macet</h3><div class="big" style="color:var(--red)">${b.macet}</div><div class="biglbl">lewat batas hari tahapnya</div></div>
-      <div class="bcard"><h3>📞 Perlu dihubungi</h3><div class="big" style="color:var(--amber)">${b.hubungiHariIni}</div><div class="biglbl">jadwal kontak s/d hari ini</div></div>
+      <div class="bcard"><h3>⏳ Macet</h3><div class="big" style="color:var(--red)">${b.macetTakTerhitung?'&mdash;':b.macet}</div><div class="biglbl">${b.macetTakTerhitung?'tidak tersedia dari revolt-web':'lewat batas hari tahapnya'}</div></div>
+      <div class="bcard"><h3>📞 Perlu dihubungi</h3><div class="big" style="color:var(--amber)">${b.macetTakTerhitung?'&mdash;':b.hubungiHariIni}</div><div class="biglbl">${b.macetTakTerhitung?'tidak tersedia dari revolt-web':'jadwal kontak s/d hari ini'}</div></div>
     </div>
     ${tahap.length?`<div class="tablewrap"><table><thead><tr><th>Tahap</th><th class="r">Order</th><th class="r">Nilai</th><th class="r">Macet</th></tr></thead><tbody>
       ${tahap.map(x=>`<tr><td>${escS(x.tahap)}</td><td class="r num">${x.jumlah}</td><td class="r num">${fmtRp(x.nilai)}</td><td class="r num"${red(x.macet)}>${x.macet||'—'}</td></tr>`).join('')}
@@ -4001,6 +4001,15 @@ function spRevoltDariWeb(ym){
     bulan: { bulan: ym, masuk: bl.length, deal: bl.length, nilaiDeal: nilai(bl),
              batalKohort: 0, selesai: sl.length, nilaiSelesai: nilai(sl), alasanBatal: [] }
   };
+}
+/* Keterangan sumber di judul bagian. Revolt tidak dibaca dari app Sales
+   Pipeline, jadi judulnya tidak boleh mengaku begitu. FUNGSI, bukan const
+   template-literal: const dievaluasi saat berkas dimuat, dan RW_URL yang
+   dideklarasikan di bawah akan kena TDZ. */
+function spSumberTeks(b){
+  return (b && b.sumber==='revolt-web')
+    ? 'dari order website revolt-web \u00b7 <a href="'+RW_URL+'" target="_blank" rel="noopener">buka admin \u2197</a>'
+    : 'dari app Sales Pipeline \u00b7 <a href="'+SALES_APP+'" target="_blank" rel="noopener">buka \u2197</a>';
 }
 /* Menukar entri Revolt di SP dengan versi revolt-web. Dipanggil di KEDUA
    tempat SP dipakai (tab & Laporan), supaya keduanya tidak bisa berbeda. */
