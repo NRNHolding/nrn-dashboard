@@ -646,8 +646,25 @@ table thead th{cursor:pointer;user-select:none}.sort-ind{opacity:.55;font-size:.
   /* 6 tab yang membungkus memakan 5 baris sebelum konten muncul.
      Dijadikan satu baris yang digeser mendatar. */
   .tabs{ flex-wrap:nowrap; overflow-x:auto; gap:2px; margin-top:10px;
-         scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+         scrollbar-width:none; -webkit-overflow-scrolling:touch;
+         /* Scrollbarnya sengaja disembunyikan, tapi tanpa tanda apa pun orang
+            tidak tahu baris ini bisa digeser - di 375px tab terakhir terpotong
+            di tengah kata. Bayangan tepi ini muncul sendiri selama masih ada
+            tab tersembunyi dan hilang begitu digeser mentok, lewat
+            background-attachment local+scroll. Lapisan hijau di depan memakai
+            warna header supaya menyatu. */
+         background-image:linear-gradient(to right,var(--green),rgba(13,58,61,0) 16px),
+           linear-gradient(to left,var(--green),rgba(13,58,61,0) 16px),
+           linear-gradient(to right,rgba(0,0,0,.30),rgba(0,0,0,0) 11px),
+           linear-gradient(to left,rgba(0,0,0,.30),rgba(0,0,0,0) 11px);
+         background-position:0 0,100% 0,0 0,100% 0;
+         background-repeat:no-repeat;
+         background-size:24px 100%,24px 100%,13px 100%,13px 100%;
+         background-attachment:local,local,scroll,scroll; }
   .tabs::-webkit-scrollbar{ display:none; }
+  /* 30px kiri-kanan memakan 60px dari 375px. Dikecilkan supaya tab dan isi
+     halaman sama-sama dapat ruang. */
+  .header{ padding-left:16px; padding-right:16px; }
   .tabs .tab{ flex:0 0 auto; white-space:nowrap; padding:10px 12px; font-size:12.5px; }
   .header .btn{ height:40px; }
 }
