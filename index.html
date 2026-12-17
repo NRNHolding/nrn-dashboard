@@ -267,6 +267,16 @@ tr.lap-soon td{background:#fffaeb}
 .gatecard button:hover{background:var(--gold2)}
 .gateErr{background:var(--red-bg);color:var(--red);border-radius:9px;padding:9px 12px;font-size:12.5px;margin-bottom:12px;display:none}
 .gateErr.show{display:block}
+/* Masuk otomatis (dari hub, atau dari tab yang sama): kotak passwordnya
+   DISEMBUNYIKAN selagi tokennya diperiksa. Tanpa ini orang melihat kotak
+   password berisi titik-titik yang tidak pernah mereka ketik, dan mengira
+   dirinya sedang dimintai password lagi. Dikembalikan begitu pemeriksaan
+   gagal, supaya jalan masuk manual tidak ikut hilang. */
+#gate.otomatis p,#gate.otomatis #gatePw,#gate.otomatis #gateBtn{display:none}
+#gate.otomatis .gateTunggu{display:flex}
+.gateTunggu{display:none;align-items:center;gap:10px;color:var(--text3);font-size:13px;margin-top:16px}
+.gateTunggu i{width:15px;height:15px;flex:none;border:2px solid var(--cream2);border-top-color:var(--gold);border-radius:50%;animation:gateputar .7s linear infinite}
+@keyframes gateputar{to{transform:rotate(360deg)}}
 table thead th{cursor:pointer;user-select:none}.sort-ind{opacity:.55;font-size:.85em}
 /* Blok sentuh sengaja diletakkan paling akhir: beberapa aturan dasar
    (.tab, .btn, .toolbar select, input.pc) muncul belakangan dan akan
@@ -692,6 +702,7 @@ table thead th{cursor:pointer;user-select:none}.sort-ind{opacity:.55;font-size:.
     <div class="gateErr" id="gateErr"></div>
     <input type="password" id="gatePw" placeholder="Password BOD" />
     <button id="gateBtn">Masuk →</button>
+    <div class="gateTunggu"><i></i><span>Memeriksa akses…</span></div>
   </div>
 </div>
 
@@ -4274,6 +4285,9 @@ async function gateLogin(){
     err.textContent='Gagal terhubung ke server.'; err.className='gateErr show';
   }finally{
     $('#gateBtn').disabled=false; $('#gateBtn').textContent='Masuk →';
+    // Pada jalur sukses gerbangnya sudah display:none, jadi membuka
+    // kembali kotak password di sini tidak terlihat siapa pun.
+    $('#gate').classList.remove('otomatis');
   }
 }
 $('#gateBtn').onclick = gateLogin;
@@ -4303,7 +4317,11 @@ function nrnSesi(){
   // daripada pesan error yang membingungkan.
   const s = nrnSesi();
   const saved = (s && s.peran === 'BOD') ? s.t : sessionStorage.getItem('nrn_bod_pw');
-  if(saved){ $('#gatePw').value = saved; gateLogin(); }
+  if(saved){
+    $('#gate').classList.add('otomatis');
+    $('#gatePw').value = saved;
+    gateLogin();
+  }
 })();
 /* ══════════ TABEL BISA DI-SORT (klik header thead) ══════════
    Delegasi global: klik <th> → urutkan baris <tbody>. Bekerja untuk SEMUA
