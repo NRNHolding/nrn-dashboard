@@ -4279,9 +4279,30 @@ async function gateLogin(){
 $('#gateBtn').onclick = gateLogin;
 $('#gatePw').addEventListener('keydown', e=>{ if(e.key==='Enter') gateLogin(); });
 
+/* ══════════ SESI DARI HUB ══════════
+   Hub menulis token sesi ke localStorage. Semua app ada di origin yang
+   sama (nrnholding.github.io), jadi localStorage memang dipakai bersama -
+   tokennya tidak perlu dilempar lewat URL sama sekali.
+   Token dikirim sebagai parameter `password` yang SUDAH ada, jadi tidak
+   satu pun pemanggilan backend di berkas ini yang perlu diubah.
+   Kalau tidak ada sesi, gerbang password lama muncul seperti biasa. */
+function nrnSesi(){
+  try{
+    const s = JSON.parse(localStorage.getItem('nrnSesi') || 'null');
+    if(!s || !s.t || !s.x || Number(s.x) < Date.now()) return null;
+    return s;
+  }catch(_){ return null; }
+}
+
 // Auto-login kalau sudah pernah masuk di sesi ini
 (function(){
-  const saved = sessionStorage.getItem('nrn_bod_pw');
+  // Sesi dari hub didahulukan, tapi HANYA peran BOD: layar ini diperiksa
+  // verifyBodPassword_ di server, yang menolak sesi Brand/Finance - sama
+  // seperti password brand juga ditolak di sini hari ini. Orang yang
+  // memang tidak berhak ke sini lebih baik melihat gerbang biasa
+  // daripada pesan error yang membingungkan.
+  const s = nrnSesi();
+  const saved = (s && s.peran === 'BOD') ? s.t : sessionStorage.getItem('nrn_bod_pw');
   if(saved){ $('#gatePw').value = saved; gateLogin(); }
 })();
 /* ══════════ TABEL BISA DI-SORT (klik header thead) ══════════
