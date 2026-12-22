@@ -4316,13 +4316,44 @@ function nrnSesi(){
   // memang tidak berhak ke sini lebih baik melihat gerbang biasa
   // daripada pesan error yang membingungkan.
   const s = nrnSesi();
-  const saved = (s && s.peran === 'BOD') ? s.t : sessionStorage.getItem('nrn_bod_pw');
+  // Cadangan sessionStorage dibuang 22 Des 2026: dulu ia menyimpan password
+  // BOD mentah, yang kini pasti ditolak server. Token sesi tetap terbawa
+  // lewat localStorage, jadi muat ulang tab tidak meminta login lagi.
+  const saved = (s && s.peran === 'BOD') ? s.t : null;
   if(saved){
     $('#gate').classList.add('otomatis');
     $('#gatePw').value = saved;
     gateLogin();
   }
 })();
+
+/* GERBANG PASSWORD LAMA SUDAH MATI DI SERVER (22 Des 2026)
+   verify*Password_ di Apps Script berhenti menerima password mentah; satu-
+   satunya kunci yang diterima sekarang adalah token sesi yang diterbitkan
+   halaman login setelah mencocokkan orangnya ke sheet Akses. Kotak password
+   di gerbang ini karena itu MUSTAHIL berhasil, jadi kotaknya disembunyikan
+   dan diganti tautan ke halaman login.
+   SENGAJA tidak melempar otomatis: kalau sheet memberi seseorang Hub Tujuan
+   yang tidak cocok dengan perannya, lemparan otomatis akan memantul bolak-
+   balik antara halaman ini dan hub tanpa pernah berhenti. */
+(function(){ try{
+  const gate = $('#gate');
+  if(!gate || gate.classList.contains('otomatis')) return;   // sesi BOD ada: auto-login jalan
+  const pw = $('#gatePw'), btn = $('#gateBtn');
+  const rupa = btn ? getComputedStyle(btn) : null;           // dibaca SEBELUM disembunyikan
+  if(pw) pw.style.display = 'none';
+  if(btn) btn.style.display = 'none';
+  const ket = gate.querySelector('p');
+  if(ket) ket.textContent = 'Akses khusus BOD. Masuk lewat halaman login NRN.';
+  const taut = document.createElement('a');
+  taut.href = 'https://nrnholding.github.io/nrn-hub/';
+  taut.textContent = 'Ke halaman login →';
+  taut.style.cssText = 'display:block;text-align:center;text-decoration:none;'
+    + 'padding:12px 16px;border-radius:10px;font-weight:700';
+  if(rupa){ taut.style.background = rupa.backgroundColor; taut.style.color = rupa.color; }
+  if(btn && btn.parentNode) btn.parentNode.insertBefore(taut, btn);
+  else gate.appendChild(taut);
+}catch(_){ } })();
 /* ══════════ TABEL BISA DI-SORT (klik header thead) ══════════
    Delegasi global: klik <th> → urutkan baris <tbody>. Bekerja untuk SEMUA
    tabel data tanpa mengubah tiap fungsi render. Klik lagi = balik arah.
