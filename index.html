@@ -433,6 +433,17 @@ table thead th{cursor:pointer;user-select:none}.sort-ind{opacity:.55;font-size:.
 .djd .sp{flex:1}
 .djd .kecil{font-size:10.5px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--text3)}
 .dktu{background:var(--white);border:1px solid var(--cream2);border-radius:12px;box-shadow:var(--shadow)}
+/* Tautan ke NRN Admin. Layar ini sengaja cuma angka & uang (22 Des 2026);
+   daftar operasional pindah ke sana, dan ini satu-satunya jalan ke situ. */
+.dadmin{display:flex;align-items:center;gap:13px;margin-top:22px;padding:14px 16px;
+ background:var(--white);border:1px solid var(--cream2);border-radius:12px;
+ box-shadow:var(--shadow);text-decoration:none;color:inherit;
+ border-left:3px solid var(--gold);transition:border-color .15s,transform .15s}
+.dadmin:hover{border-color:var(--gold);transform:translateY(-1px)}
+.dadmin-i{font-size:20px;flex:0 0 auto;line-height:1}
+.dadmin-t{min-width:0;font-size:12px;color:var(--text2);line-height:1.5}
+.dadmin-t b{display:block;font-size:13.5px;color:var(--text);margin-bottom:1px}
+.dadmin-a{margin-left:auto;flex:0 0 auto;color:var(--gold);font-weight:700;font-size:16px}
 .dkisi{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
 @media(max-width:900px){.dkisi{grid-template-columns:minmax(0,1fr)}}
 .dkosong{padding:22px 16px;text-align:center;color:var(--text3);font-size:13px}
@@ -1207,8 +1218,8 @@ function dbRingkasHtml(){
       +'<div><div class="djd">Belanja per jenis agenda</div>'+dbJenisHtml()+'</div></div>'
     +(dbTrenHtml()?('<div class="djd">Budget vs aktual per bulan</div>'+dbTrenHtml()):'')
     +'<div class="djd">Empat brand, rinci</div>'+dbTabelHtml()
-    +'<div class="djd">Dua minggu ke depan<span class="sp"></span>'
-      +'<span class="kecil">jumlah pekerjaan yang jatuh tempo</span></div>'+dbGarisWaktuHtml()
+    // "Dua minggu ke depan" dicabut 22 Des 2026: itu daftar operasional,
+    // dan sekarang ada di NRN Admin bersama lewat-tenggat & macet.
     +'</div>';
 }
 function dbWire(){
@@ -1252,17 +1263,24 @@ function dbTipPasang(akar){
   });
 }
 
+/* ══════ Agenda Overview: ANGKA & UANG SAJA (22 Des 2026) ══════
+   Dulu layar ini juga memuat "Checklist & Deadline" — penyaring Bulan/Status
+   plus dua tampilan detail (Timeline & Linimasa) — dan kotak kabar perubahan.
+   Semua itu pekerjaan controlling, dan sekarang tempatnya di NRN Admin, yang
+   melihat keempat brand sekaligus dan tahu apa yang lewat tenggat atau macet.
+
+   Yang ditinggalkan di sini: KPI uang, meja keputusan usulan budget (itu
+   memang kerjaan BOD, bukan admin), belanja per brand & per jenis, tren
+   budget vs aktual, dan tabel empat brand.
+
+   Catatan untuk yang membaca nanti: tiga fungsi tampilan itu
+   (renderAgendaHorisonBOD / renderAgenda3LinimasaBOD / renderAgendaPapanBOD)
+   dan pasangan wire-nya kini TIDAK DIPANGGIL dari mana pun. Dibiarkan ada
+   supaya diff-nya kecil dan gampang dikembalikan; kalau yakin tidak dipakai
+   lagi, hapus sekalian — jangan dipanggil sebagian. */
 function renderAgenda(){
   const D = agendaData, f = agendaFilt;
   const brandOpts = ['(Semua)'].concat(D.summary.map(b=>b.brand));
-  const bulanSet = ['(Semua)'].concat([...new Set(D.detail.map(d=>d.bulan).filter(Boolean))].sort((a,b)=>MONTHS.indexOf(a)-MONTHS.indexOf(b)));
-  const STATUS_ORDER = ['Belum mulai','Sedang jalan','Selesai','Batal'];
-  const statusPresent = [...new Set(D.detail.map(d=>statusLabel(d.status)).filter(Boolean))]
-    .sort((a,b)=>STATUS_ORDER.indexOf(a)-STATUS_ORDER.indexOf(b));
-  const statusOpts = ['(Semua)'].concat(statusPresent);
-  const opt=(arr,sel)=>arr.map(v=>`<option ${v===sel?'selected':''}>${v}</option>`).join('');
-  let rows = D.detail.filter(d =>
-    (f.brand==='(Semua)'||d.brand===f.brand)&&(f.bulan==='(Semua)'||d.bulan===f.bulan)&&(f.status==='(Semua)'||statusLabel(d.status)===f.status));
   const chipBrand = `<div class="toolbar tbrandatas"><span class="fgrp fgrpb">`
     + `<span class="lbl">Brand</span><span class="fbg">` + brandOpts.map(v=>
         `<button class="fb ${v===f.brand?'on':''}" data-fb="${bpEsc(v)}">${bpEsc(v)}</button>`
@@ -1270,29 +1288,22 @@ function renderAgenda(){
   $('#content').innerHTML = `
     ${chipBrand}
     ${dbRingkasHtml()}
-    <div class="section-title" style="margin-top:26px">📑 Checklist &amp; Deadline</div>
-    <div class="toolbar">
-      <span class="fgrp"><span class="lbl">Bulan</span><select id="fBulan">${opt(bulanSet,f.bulan)}</select></span>
-      <span class="fgrp"><span class="lbl">Status</span><select id="fStatus">${opt(statusOpts,f.status)}</select></span>
-      <span style="flex:1"></span>
-      <button class="tab ${agView==='horison'?'on':''}" id="agV0">⏱ Timeline</button>
-      <button class="tab ${agView==='linimasa'?'on':''}" id="agV2">📈 Linimasa</button>
-    </div>
-    ${bpRiwHtml()}
-    ${agView==='linimasa' ? renderAgenda3LinimasaBOD()
-    : agView==='papan'    ? renderAgendaPapanBOD(rows)
-    : renderAgendaHorisonBOD()}`;
+    ${tautAdminHtml()}`;
   document.querySelectorAll('[data-fb]').forEach(b=>
     b.onclick=()=>{ f.brand=b.dataset.fb; renderAgenda(); });
-  $('#fBulan').onchange=e=>{f.bulan=e.target.value;renderAgenda();};
-  $('#fStatus').onchange=e=>{f.status=e.target.value;renderAgenda();};
-  $('#agV0').onclick=()=>{agView='horison';renderAgenda();};
-  $('#agV2').onclick=()=>{agView='linimasa';renderAgenda();};
   dbWire();
-  if(agView==='papan') wireAgendaPapanBOD();
-  else if(agView==='linimasa') wireAgenda3LinimasaBOD();
-  else wireAgendaHorisonBOD();
-  bpRiwWire();
+}
+/* Tautan, bukan salinan daftarnya. Kalau ambang "macet"/"jatuh tempo" berubah,
+   ia cukup berubah di satu tempat (konstanta AMBANG di nrn-admin) dan layar
+   ini tidak pernah ikut salah. */
+function tautAdminHtml(){
+  return '<a class="dadmin" href="https://nrnholding.github.io/nrn-admin/"'
+    + ' target="_blank" rel="noopener">'
+    + '<span class="dadmin-i">\u{1F6E0}\uFE0F</span>'
+    + '<span class="dadmin-t"><b>Detail operasional ada di NRN Admin</b>'
+    + 'Lewat tenggat, pekerjaan macet, kartu tanpa PIC, dan rekap per brand. '
+    + 'Layar ini sengaja cuma angka &amp; uang.</span>'
+    + '<span class="dadmin-a">\u2192</span></a>';
 }
 /* ═══ Garis Waktu Hidup ═══════════════════════════════════════
    Agenda dikelompokkan bukan per bulan kalender, tapi per jarak dari
