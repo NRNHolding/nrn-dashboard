@@ -945,34 +945,20 @@ function statusPill(st){
   return '<span class="pill plan">'+L+'</span>';
 }
 
-// BOD masuk ke diagram, bukan ke papan kartu: layar ini untuk melihat keadaan
-// sekilas, bukan untuk menyunting. Papan tetap ada — ia bukan lagi tab yang
-// dijelajahi, melainkan tempat mendarat kalau sebuah batang atau baris
-// pengecualian diklik, supaya laci kartunya tetap terjangkau. Kalau nanti
-// detail mau dimunculkan sendiri, tinggal pasang lagi tombolnya di sini.
-let agView='linimasa';         // 'linimasa' | 'horison' | 'papan' (hanya via klik)
 
 /* ══════ Papan Keputusan (ringkas BOD) ════════════════════════════
    Diturunkan dari agendaData — tidak ada angka yang disimpan terpisah,
    jadi tidak bisa melenceng dari Papan. */
-const DB_HARI=['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
 const DB_BL3=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 const DB_WARNA={'Revolt Industry':'#b23b2e','Radja Leather':'#8a6410',
   'Rove Gifts':'#2f6b45','Winddam ID':'#2f4a7a'};
 const DB_KATW={Marketing:['#e4e9f3','#2f4a7a'],Sales:['#dff0e4','#2f6b45'],
   Produk:['#f2e4f1','#6b2a68'],Event:['#fbf1da','#8a6410'],
   Operasional:['#e3e3dd','#585d63'],Customer:['#dcedec','#0f5f63']};
-const DB_DIAM=14;   // hari tanpa perubahan sebelum disebut tidak bergerak
 function dbP(a,b){ return b?Math.round(a/b*100):0; }
 function dbW(n){ return DB_WARNA[n]||'#8c9199'; }
 function dbKatW(k){ return DB_KATW[k]||['#e3e3dd','#585d63']; }
 function dbKartu(){ return (agendaData&&agendaData.kartu)||[]; }
-function dbUmur(iso){
-  if(!iso) return null;
-  const t=new Date(String(iso).replace(' ','T'));
-  if(isNaN(t.getTime())) return null;
-  return Math.floor((Date.now()-t.getTime())/86400000);
-}
 // Ringkasan per brand, dihitung sekali lalu dipakai meter, tabel dan angka atas.
 /* Penyaring brand untuk Agenda Overview. SENGAJA tidak punya chip sendiri:
    dia ikut baris chip brand yang sudah ada (agendaFilt.brand), yang dipindah
@@ -1182,28 +1168,6 @@ function dbTabelHtml(){
     +'<td class="r dnum"><b>'+(t.us?ag3Pendek(t.us):'\u2014')+'</b></td></tr>'
     +'</tbody></table></div>';
 }
-/* Dua minggu ke depan, lintas brand. Hari pertama memikul semua yang
-   sudah lewat supaya tidak ada yang hilang dari pandangan. */
-function dbGarisWaktuHtml(){
-  const h0=new Date(); h0.setHours(0,0,0,0);
-  const hidup=((agendaData&&agendaData.detail)||[])
-    .filter(d=>d.status!=='Selesai'&&d.status!=='Batal');
-  const telat=hidup.filter(d=>d.sisaHari!==null&&d.sisaHari<0).length;
-  let sel='';
-  for(let i=0;i<14;i++){
-    const t=new Date(h0); t.setDate(t.getDate()+i);
-    const n=hidup.filter(d=>d.sisaHari===i).length+(i===0?telat:0);
-    const akhir=t.getDay()===0||t.getDay()===6, adaTelat=(i===0&&telat>0);
-    sel+='<div class="dgwh'+(i===0?' kini':'')+(akhir?' libur':'')+'" data-dtip="<b>'
-      +DB_HARI[t.getDay()]+', '+t.getDate()+' '+DB_BL3[t.getMonth()]+'</b><br>'
-      +(n?(n+' pekerjaan'+(adaTelat?('<br>'+telat+' di antaranya sudah lewat'):''))
-         :'tidak ada yang jatuh tempo')+'">'
-      +'<div class="hr">'+DB_HARI[t.getDay()]+'</div><div class="tg">'+t.getDate()+'</div>'
-      +(n?('<span class="dot'+(adaTelat?' telat':(n>=5?' byk':''))+'"></span>'):'')
-      +'<div class="jm dnum">'+(n||'\u00b7')+'</div></div>';
-  }
-  return '<div class="dktu"><div class="dgw">'+sel+'</div></div>';
-}
 
 function dbRingkasHtml(){
   const pend=usulanPending();
@@ -1235,14 +1199,6 @@ function dbWire(){
     agendaFilt.brand=x.dataset.dfbrand; renderAgenda();
     const t=document.querySelector('.toolbar'); if(t) t.scrollIntoView({block:'start'});
   });
-  // Klik baris pengecualian -> buka laci kartunya di Papan.
-  b.querySelectorAll('[data-dkartu]').forEach(x=>x.onclick=()=>{
-    agendaFilt.brand=x.dataset.dbrand; agendaFilt.bulan='(Semua)'; agendaFilt.status='(Semua)';
-    agView='papan'; renderAgenda();
-    const i=(bpData||[]).findIndex(c=>String(c.id)===String(x.dataset.dkartu)
-      && String(c.brand)===String(x.dataset.dbrand));
-    if(i>=0 && typeof bpOpenCard==='function') bpOpenCard(i);
-  });
   dbTipPasang(b);
 }
 function dbTipPasang(akar){
@@ -1273,11 +1229,10 @@ function dbTipPasang(akar){
    memang kerjaan BOD, bukan admin), belanja per brand & per jenis, tren
    budget vs aktual, dan tabel empat brand.
 
-   Catatan untuk yang membaca nanti: tiga fungsi tampilan itu
-   (renderAgendaHorisonBOD / renderAgenda3LinimasaBOD / renderAgendaPapanBOD)
-   dan pasangan wire-nya kini TIDAK DIPANGGIL dari mana pun. Dibiarkan ada
-   supaya diff-nya kecil dan gampang dikembalikan; kalau yakin tidak dipakai
-   lagi, hapus sekalian — jangan dipanggil sebagian. */
+   Kode ketiga tampilan itu sudah DIHAPUS (22 Des 2026), berikut laci kartu
+   yang bisa diedit — 67 fungsi, karena laci itu sudah tidak bisa dicapai
+   sejak atribut data-dkartu berhenti dibuat. Riwayatnya ada di git kalau
+   suatu hari perlu dihidupkan lagi; jangan dipanggil sebagian. */
 function renderAgenda(){
   const D = agendaData, f = agendaFilt;
   const brandOpts = ['(Semua)'].concat(D.summary.map(b=>b.brand));
@@ -1310,137 +1265,11 @@ function tautAdminHtml(){
    hari ini. Alasannya: orang tidak bertanya "Desember apa", orang
    bertanya "minggu ini apa". Kolom "Lewat" sengaja selalu paling kiri
    dan tidak bisa disembunyikan.                                      */
-const HOR_KOLOM = [
-  {kode:'lewat', judul:'Lewat',       dari:-99999, sampai:-1},
-  {kode:'kini',  judul:'Minggu ini',  dari:0,      sampai:7},
-  {kode:'dua',   judul:'2 minggu',    dari:8,      sampai:21},
-  {kode:'nanti', judul:'Nanti',       dari:22,     sampai:99999}
-];
-function horHari0(){ const t=new Date(); t.setHours(0,0,0,0); return t; }
-function horSelisih(iso){
-  const t=ag3Tgl(iso); if(!t) return null;
-  return Math.round((t-horHari0())/86400000);
-}
-function horNamaHari(iso){
-  const t=ag3Tgl(iso); if(!t) return '';
-  const n=horSelisih(iso);
-  if(n===0) return 'hari ini';
-  if(n===1) return 'besok';
-  if(n<0)   return 'telat '+(-n)+' hari';
-  if(n<=7)  return ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][t.getDay()];
-  return ag3TglPendek(t);
-}
-// Satu baris per subtask yang masih hidup, bukan per kartu — karena yang
-// punya tanggal memang subtasknya, dan satu kartu bisa jatuh di dua kolom.
-function horData(){
-  const keluar=[];
-  const f=agendaFilt||{};
-  ((agendaData&&agendaData.kartu)||[]).forEach(function(k){
-    if(f.brand&&f.brand!=='(Semua)'&&k.brand!==f.brand) return;
-    (k.subs||[]).forEach(function(s){
-      const st=String(s.status||'');
-      if(st==='Selesai'||st==='Batal') return;
-      if(f.status&&f.status!=='(Semua)'&&statusLabel(s.status)!==f.status) return;
-      const n=horSelisih(s.deadline);
-      if(n===null) return;                 // tanpa tanggal: ditampung terpisah
-      keluar.push({ idKartu:String(k.id||''), brand:String(k.brand||''),
-        kartu:String(k.judul||''), kat:String(k.kategori||''), pic:String(k.pic||''),
-        sub:String(s.judul||''), tgl:String(s.deadline||''), selisih:n,
-        nom:Number(s.nominal)||0, st:st });
-    });
-  });
-  keluar.sort(function(a,b){ return a.selisih-b.selisih; });
-  return keluar;
-}
-function horTanpaTanggal(){
-  const keluar=[];
-  const f=agendaFilt||{};
-  ((agendaData&&agendaData.kartu)||[]).forEach(function(k){
-    if(f.brand&&f.brand!=='(Semua)'&&k.brand!==f.brand) return;
-    (k.subs||[]).forEach(function(s){
-      const st=String(s.status||'');
-      if(st==='Selesai'||st==='Batal') return;
-      if(horSelisih(s.deadline)===null)
-        keluar.push({ idKartu:String(k.id||''), brand:String(k.brand||''),
-          kartu:String(k.judul||''), kat:String(k.kategori||''), sub:String(s.judul||'') });
-    });
-  });
-  return keluar;
-}
-function horKartuHtml(x){
-  return '<div class="horc'+(x.selisih<0?' telat':'')+'" data-horc="'+bpEsc(x.idKartu)+'">'
-    +'<div class="t">'+bpEsc(x.sub)+'</div>'
-    +'<div class="asal">'+ag3Brand(x.brand)+' '+bpEsc(x.kartu)+'</div>'
-    +'<div class="r">'
-    +(x.kat?('<span class="ag3">'+bpEsc((BP_KAT2.find(y=>y.kode===x.kat)||{}).label||x.kat)+'</span>'):'')
-    +'<span class="agtgl'+(x.selisih<0?' lewat':'')+'">'+bpEsc(horNamaHari(x.tgl))+'</span>'
-    +(x.nom?('<span class="agnum" style="font-size:10px">'+ag3Pendek(x.nom)+'</span>'):'')
-    +'</div>'
-    +(x.pic?ag3Pic(x.pic):'')
-    +'</div>';
-}
-function renderAgendaHorisonBOD(){
-  const semua=horData(), kosong=horTanpaTanggal();
-  if(!semua.length && !kosong.length)
-    return '<div class="empty">Belum ada pekerjaan yang terbuka.</div>';
-  const nLewat=semua.filter(x=>x.selisih<0).length;
-  const nKini =semua.filter(x=>x.selisih>=0&&x.selisih<=7).length;
-
-  const ringkas='<div class="horring">'
-    +(nLewat?('<b class="telat">'+nLewat+' lewat tenggat</b>'):'<b class="aman">Tidak ada yang lewat tenggat</b>')
-    +'<span>&middot;</span><span>'+nKini+' jatuh tempo minggu ini</span>'
-    +'<span>&middot;</span><span>'+semua.length+' pekerjaan terbuka</span></div>';
-
-  const kolom=HOR_KOLOM.map(function(h){
-    const isi=semua.filter(x=>x.selisih>=h.dari&&x.selisih<=h.sampai);
-    return '<div class="horkol '+h.kode+'">'
-      +'<div class="horh"><b>'+h.judul+'</b><span>'+isi.length+'</span></div>'
-      +(isi.length?isi.map(horKartuHtml).join('')
-        :'<div class="horkos">'+(h.kode==='lewat'?'bersih':'kosong')+'</div>')
-      +'</div>';
-  }).join('');
-
-  const sisa = kosong.length
-    ? '<div class="hortt"><div class="l">\u26A0 '+kosong.length+' pekerjaan belum punya tanggal</div>'
-      +'<div class="muted" style="font-size:11.5px;margin-bottom:7px">Tanpa tanggal, pekerjaan ini '
-      +'tidak punya tempat di garis waktu dan tidak terhitung di Keuangan per bulan.</div>'
-      +kosong.map(function(x){ return '<div class="horttr" data-horc="'+bpEsc(x.idKartu)+'">'
-        +'<span class="nm">'+bpEsc(x.sub)+'</span>'
-        +'<span class="wk">'+bpEsc(x.kartu)+'</span></div>'; }).join('')
-      +'</div>'
-    : '';
-
-  return ringkas+'<div class="horkisi">'+kolom+'</div>'+sisa;
-}
-function wireAgendaHorisonBOD(){
-  // Klik mana pun membuka laci kartunya, supaya tetap bisa disunting.
-  document.querySelectorAll('[data-horc]').forEach(function(el){
-    el.onclick=function(){
-      const id=el.dataset.horc;
-      agView='papan'; renderAgenda();
-      setTimeout(function(){
-        const i=(bpData||[]).findIndex(c=>String(c.id)===String(id));
-        if(i<0) return;                    // tersaring keluar oleh filter Papan
-        bpOpenCard(i);
-        const t=document.querySelector('[data-bpt="'+i+'"]');
-        if(t) t.scrollIntoView({block:'center'});
-      }, 60);
-    };
-  });
-}
 /* ═══ Tiga arah tampilan agenda — sisi direktur ════════════════
    Bedanya dengan hub brand bukan warna, tapi pertanyaannya. Pelaksana
    bertanya "apa yang harus saya kerjakan"; direktur bertanya "brand mana
    yang bermasalah". Jadi di sini tiap baris membawa chip brand, dan yang
    bermasalah naik ke atas, bukan menunggu dicari.                      */
-const AG3_BL3=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
-function ag3Hari0(){ const t=new Date(); t.setHours(0,0,0,0); return t; }
-function ag3Tgl(s){
-  const t=String(s||'').trim(); if(!t) return null;
-  const d=new Date(t.length>10?t:(t+'T00:00:00'));
-  return isNaN(d)?null:d;
-}
-function ag3TglPendek(d){ return d?(String(d.getDate()).padStart(2,'0')+' '+AG3_BL3[d.getMonth()]):'\u2014'; }
 function ag3Pendek(n){
   const v=Math.round(Number(n)||0);
   if(!v) return '0';
@@ -1449,147 +1278,14 @@ function ag3Pendek(n){
   if(v>=1e3) return Math.round(v/1e3)+' rb';
   return String(v);
 }
-function ag3Kelar(st){ return statusLabel(st)==='Selesai'; }
-function ag3Batal(st){ return statusLabel(st)==='Batal'; }
-function ag3Lewat(s){ return !ag3Kelar(s.st)&&!ag3Batal(s.st)&&s.tgl&&s.tgl<ag3Hari0(); }
-function ag3Pic(nama){
-  const n=String(nama||'').trim(); if(!n) return '';
-  let h=0; for(let i=0;i<n.length;i++) h=(h*31+n.charCodeAt(i))>>>0;
-  const w=BP_PIC_WARNA[h%BP_PIC_WARNA.length];
-  return '<span class="agpic"><i style="background:'+w[1]+'">'+bpEsc(n[0].toUpperCase())+'</i>'+bpEsc(n)+'</span>';
-}
-function ag3Jenis(kode){
-  const k=String(kode||'').trim().toUpperCase();
-  if(!k) return '<span class="ag3 nihil">tanpa jenis</span>';
-  return '<span class="ag3">'+bpEsc((BP_KAT2.find(x=>x.kode===k)||{}).label||k)+'</span>';
-}
-function ag3Brand(b){ return '<span class="agbrand">'+bpEsc(b||'')+'</span>'; }
-function ag3Agency(peta){
-  return Object.keys(peta||{}).map(function(nm){
-    const v=peta[nm], bag=[];
-    if(v.foto) bag.push(v.foto+' foto');
-    if(v.video) bag.push(v.video+' video');
-    if(v.design) bag.push(v.design+' design');
-    return bpEsc(nm)+(bag.length?(' '+bag.join(', ')):'');
-  }).join(' \u00b7 ');
-}
-// Satu bentuk data, memakai filter brand/bulan/status yang sudah ada.
-function ag3Data(){
-  const f=agendaFilt||{};
-  const cocok=k=>{
-    if(f.brand&&f.brand!=='(Semua)'&&k.brand!==f.brand) return false;
-    if(f.bulan&&f.bulan!=='(Semua)'&&k.bulan!==f.bulan) return false;
-    if(f.status&&f.status!=='(Semua)'){
-      if(!(k.subs||[]).some(s=>statusLabel(s.status)===f.status)) return false;
-    }
-    return true;
-  };
-  const out=((agendaData&&agendaData.kartu)||[]).filter(cocok).map(k=>{
-    const subs=(k.subs||[]).map(s=>({judul:String(s.judul||''),st:String(s.status||''),
-      nom:Number(s.nominal)||0,tgl:ag3Tgl(s.deadline)}));
-    const pro=subs.reduce((a,s)=>a+s.nom,0), bud=Number(k.budget)||0, akt=Number(k.aktual)||0;
-    const telat=subs.filter(ag3Lewat).length;
-    const a={ id:String(k.id||''), brand:String(k.brand||''), judul:String(k.judul||''),
-      kat:String(k.kategori||''), pic:String(k.pic||''), note:String(k.catatan||''),
-      bud:bud, akt:akt, pro:pro, subs:subs, telat:telat,
-      kelar:subs.filter(s=>ag3Kelar(s.st)).length,
-      lamp:bpLampOf(String(k.brand||''),String(k.id||'')).length,
-      ags:ag3Agency(bpAgOf(String(k.brand||''),String(k.id||''))),
-      usul:!!bpUsulOf(String(k.brand||''),String(k.id||'')) };
-    // Yang bikin direktur harus bertindak: lewat budget, lewat tenggat,
-    // usulan menggantung, atau tak ada yang pegang.
-    a.lebihBud = bud>0 && (akt>bud || pro>bud);
-    a.awas = a.lebihBud || telat>0 || a.usul || !a.pic;
-    a.berat = (a.lebihBud?8:0) + Math.min(telat,4)*2 + (a.usul?3:0) + (a.pic?0:1);
-    return a;
-  });
-  // Yang bermasalah naik; sisanya ikut urutan semula.
-  return out.map((a,i)=>[a,i]).sort((x,y)=>(y[0].berat-x[0].berat)||(x[1]-y[1])).map(p=>p[0]);
-}
-function ag3Ringkas(d){
-  const nAwas=d.filter(a=>a.awas).length;
-  const nBud=d.filter(a=>a.lebihBud).length;
-  const nTelat=d.reduce((a,x)=>a+x.telat,0);
-  const nUsul=d.filter(a=>a.usul).length;
-  const nTanpa=d.filter(a=>!a.pic).length;
-  const bag=[];
-  if(nBud)   bag.push('<b>'+nBud+'</b> lewat budget');
-  if(nTelat) bag.push('<b>'+nTelat+'</b> subtask lewat tenggat');
-  if(nUsul)  bag.push('<b>'+nUsul+'</b> usulan menunggu');
-  if(nTanpa) bag.push('<b>'+nTanpa+'</b> tanpa PIC');
-  if(!bag.length) return '<div class="ag3sort">'+d.length+' agenda \u00b7 tidak ada yang perlu diputus.</div>';
-  return '<div class="ag3sort">'+d.length+' agenda \u00b7 '+nAwas+' perlu perhatian: '
-    +bag.join(' \u00b7 ')+' \u2014 sudah dinaikkan ke atas.</div>';
-}
 
 /* ── B: linimasa ── */
-let ag3Pilih=0;
-function renderAgenda3LinimasaBOD(){
-  const d=ag3Data().filter(a=>a.subs.some(s=>s.tgl));
-  if(!d.length) return '<div class="empty">Tidak ada agenda bertanggal untuk saringan ini.</div>';
-  const semua=d.flatMap(a=>a.subs.filter(s=>s.tgl).map(s=>s.tgl.getTime()));
-  let min=new Date(Math.min.apply(null,semua)), max=new Date(Math.max.apply(null,semua));
-  min=new Date(min.getFullYear(),min.getMonth(),1);
-  max=new Date(max.getFullYear(),max.getMonth()+1,0);
-  const span=Math.max(max-min,1), pos=t=>((t-min)/span*100);
-  const bulan=[]; let c=new Date(min);
-  while(c<=max&&bulan.length<36){ bulan.push(new Date(c)); c=new Date(c.getFullYear(),c.getMonth()+1,1); }
-  const kolom=bulan.map(()=>'<span></span>').join('');
-  const hi=pos(ag3Hari0());
-  if(ag3Pilih>=d.length) ag3Pilih=0;
-  const baris=d.map((a,i)=>{
-    const t=a.subs.filter(s=>s.tgl).map(s=>s.tgl.getTime());
-    const a1=pos(Math.min.apply(null,t)), a2=pos(Math.max.apply(null,t));
-    return '<tr data-ag3="'+i+'"'+(a.awas?' class="awas"':'')+'>'
-      +'<td class="nama"><div class="jd">'+bpEsc(a.judul)+'</div>'
-      +'<div class="sub2">'+ag3Brand(a.brand)+ag3Jenis(a.kat)+ag3Pic(a.pic)
-      +'<span class="agnum" style="font-size:11px;color:'+(a.lebihBud?'var(--red)':'var(--text2)')+'">'
-      +ag3Pendek(a.pro)+(a.bud?(' / '+ag3Pendek(a.bud)):'')+'</span></div></td>'
-      +'<td><div class="lajur"><div class="kisi" style="grid-template-columns:repeat('+bulan.length+',1fr)">'+kolom+'</div>'
-      +(hi>=0&&hi<=100?('<div class="hariini" style="left:'+hi+'%"></div>'):'')
-      +'<div class="batang" style="left:'+a1+'%;width:'+Math.max(a2-a1,1.2)+'%"></div>'
-      +a.subs.filter(s=>s.tgl).map(s=>'<div class="titik'+(ag3Kelar(s.st)?' kelar':(ag3Lewat(s)?' telat':''))
-        +'" style="left:calc('+pos(s.tgl)+'% - 6px)" title="'+bpEsc(s.judul)+' \u2014 '+ag3TglPendek(s.tgl)+'"></div>').join('')
-      +'</div></td></tr>';
-  }).join('');
-  return ag3Ringkas(d)+'<div class="lin"><table><thead><tr><th class="kiri">Agenda</th>'
-    +'<th><div style="display:grid;grid-template-columns:repeat('+bulan.length+',1fr)">'
-    +bulan.map(b=>'<span>'+AG3_BL3[b.getMonth()]+' '+String(b.getFullYear()).slice(2)+'</span>').join('')
-    +'</div></th></tr></thead><tbody>'+baris+'</tbody></table>'
-    +'<div class="kaki2"><span>Garis merah = hari ini</span><span>Titik = tenggat subtask</span>'
-    +'<span>Garis merah di kiri nama = perlu perhatian</span></div></div>'
-    +'<div class="linrinci" id="ag3Rinci"></div>';
-}
-function ag3GambarRinci(){
-  const kotak=$('#ag3Rinci'); if(!kotak) return;
-  const d=ag3Data().filter(a=>a.subs.some(s=>s.tgl));
-  const a=d[ag3Pilih]; if(!a){ kotak.innerHTML=''; return; }
-  kotak.innerHTML='<h4>'+ag3Brand(a.brand)+' '+ag3Jenis(a.kat)+' '+bpEsc(a.judul)+'</h4>'
-    +'<div class="sub2" style="margin-bottom:8px">'+ag3Pic(a.pic)
-    +'<span class="agnum" style="font-size:12px;color:var(--text2)">proyeksi '+ag3Pendek(a.pro)
-    +(a.bud?(' dari budget '+ag3Pendek(a.bud)):'')+(a.akt?(' \u00b7 aktual '+ag3Pendek(a.akt)):'')+'</span></div>'
-    +(a.note?'<div style="font-size:12.5px;color:var(--text2);margin-bottom:8px">'+bpEsc(a.note)+'</div>':'')
-    +'<ul>'+a.subs.map(s=>'<li><span class="n"'+(ag3Kelar(s.st)?' style="color:var(--text3);text-decoration:line-through"':'')
-      +'>'+bpEsc(s.judul)+'</span><span class="agtgl'+(ag3Lewat(s)?' lewat':(ag3Kelar(s.st)?' kelar':''))+'">'
-      +ag3TglPendek(s.tgl)+'</span><span class="agnum" style="font-size:12px;color:var(--text2);min-width:56px;text-align:right">'
-      +(s.nom?ag3Pendek(s.nom):'\u2014')+'</span></li>').join('')+'</ul>';
-}
-function wireAgenda3LinimasaBOD(){
-  document.querySelectorAll('[data-ag3]').forEach(tr=>{
-    tr.onclick=()=>{ ag3Pilih=+tr.dataset.ag3; ag3GambarRinci(); };
-  });
-  ag3GambarRinci();
-}
 
 /* ═══ Papan BOD — kanban agenda per bulan, semua brand ═══ */
 const bpEsc = s => String(s==null?'':s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const BP_ST=['Belum mulai','Sedang jalan','Selesai','Batal'];
 const SENTUH = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || false;
 let bpData=null, bpSel=null, bpDrag=null, bpSig=null, bpSort='urut';
 
-// Agency per kartu. Kosong = dikerjakan sendiri, tanpa agency.
-// Design dikerjakan Akronim; foto & video oleh Tenshi Studio atau Holding.
-const BP_AG=['Tenshi Studio','Akronim','Holding'];
 // Usulan budget dari brand yang belum diputus. BOD memutuskannya di tab
 // Anggaran; di sini cuma ditandai supaya kelihatan saat membereskan agenda.
 function bpUsulOf(brand,card){
@@ -1598,139 +1294,13 @@ function bpUsulOf(brand,card){
   return usulanPending().find(x=>String(x.brand)===String(brand)
     &&String(x.card)===String(card))||null;
 }
-function bpTungguHtml(c){
-  const u=bpUsulOf(c.brand,c.id);
-  if(!u) return '';
-  const kapan=u.proposedAt?(' · diajukan '+bpEsc(u.proposedAt)):'';
-  return '<div class="bptunggu">⏳ <b>'+bpEsc(c.brand)+' mengusulkan '+fmtRp(Number(u.budget)||0)+'</b>'+kapan+'.'
-    +'<br>Belum diputus — approve atau tolak di tab <b>💰 Agenda (Finance)</b>. Budget yang dipakai masih yang lama.</div>';
-}
-// Bulan di estDetail ikut deadline KARTU-nya, kolom papan ikut tanggal subtask
-// paling awal — sering tidak sama. Cocok persis dulu, lalu nama kartu saja.
-function bpAgOf(brand,card){
-  const out={};
-  ((agendaData&&agendaData.agency)||[]).forEach(function(x){
-    if(String(x.brand)!==String(brand)||String(x.card)!==String(card)) return;
-    const nm=String(x.agency||'').trim(); if(!nm) return;
-    out[nm]={foto:Number(x.foto)||0, video:Number(x.video)||0, design:Number(x.design)||0};
-  });
-  return out;
-}
 
-// Nama subtask di sheet masih membawa tag "[DD MM] -" (kalau parser tanggalnya
-// gagal) dan "(Rp ...)". Yang ditampilkan cukup brief-nya; nama aslinya disimpan
-// di r.key sebagai identitas baris saat menyimpan override.
-function bpBrief(s){
-  const t=String(s||'')
-    .replace(/^\s*\[[^\]]*\]\s*[-\u2013\u2014]?\s*/, '')
-    .replace(/\(\s*(?:rp|idr)[^)]*\)/ig, '')
-    .replace(/\s{2,}/g,' ').trim();
-  return t || String(s||'').trim();
-}
-// ── Kategori dari awalan [MKT]/[SLS] ─────────────────────────
-// Awalan kurung siku dipisah jadi label supaya judul kartu tetap bersih.
-const BP_KAT=[
-  {kode:'MKT', label:'Marketing'},
-  {kode:'SLS', label:'Sales'},
-  {kode:'PRD', label:'Produk'},
-  {kode:'EVT', label:'Event'},
-  {kode:'OPS', label:'Operasional'},
-  {kode:'CS',  label:'Customer'}
-];
-const BP_KAT_PETA=(function(){ const m={}; BP_KAT.forEach(k=>m[k.kode]=k.label); return m; })();
-function bpKat(card){
-  const m=String(card||'').match(/^\s*\[([^\]]+)\]\s*(.*)$/);
-  if(!m) return {kode:'', label:'', bersih:String(card||'').trim()};
-  const kode=m[1].trim().toUpperCase(), sisa=m[2].trim();
-  return {kode:kode, label:BP_KAT_PETA[kode]||kode, bersih:sisa||String(card||'').trim()};
-}
-function bpKatChip(card, kecil){
-  const k=bpKat(card);
-  if(!k.kode) return '';
-  return '<span class="katchip'+(kecil?' kcl':'')+'" data-kat="'+bpEsc(k.kode)+'">'+bpEsc(k.label)+'</span>';
-}
-function bpJudul(card){ return bpKat(card).bersih; }
-
-// ── Nominal rupiah: dikelompokkan sambil diketik ─────────────
-function bpRpNilai(v){ v=Number(v)||0; return v?('Rp '+fmtNum(v)):''; }
-// Jalan pintas "1,5jt" cuma berlaku saat DITEMPEL, tidak saat diketik — supaya
-// di HP yang muncul tetap papan angka saja. Sama seperti app Agenda.
-const BP_TEMPEL=/^[0-9][0-9.,]*\s*(jt|juta|rb|ribu|k|m|miliar|milyar)$/i;
-function bpRpWire(inp, sesudah){
-  if(!inp || inp.dataset.rpwire) return;
-  inp.dataset.rpwire='1';
-  inp.setAttribute('inputmode','numeric');
-  // pattern bikin iOS memunculkan papan angka, bukan papan huruf. inputmode
-  // saja tidak cukup di sana.
-  inp.setAttribute('pattern','[0-9]*');
-  inp.oninput=function(){
-    const kasar=inp.value.replace(/^\s*rp\.?\s*/i,'');
-    if(BP_TEMPEL.test(kasar)){
-      const v=bpRp(kasar);
-      inp.value=bpRpNilai(v);
-      try{ inp.setSelectionRange(inp.value.length, inp.value.length); }catch(_){}
-      if(sesudah) sesudah(v);
-      return;
-    }
-    // Huruf dibuang betulan, bukan dibiarkan lalu keluar lebih awal seperti
-    // dulu — yang bikin ketikan "13e" tetap terlihat "13e" di layar.
-    const pos=inp.selectionStart||0, pjg=inp.value.length;
-    const d=inp.value.replace(/[^0-9]/g,'');
-    inp.value=d?('Rp '+Number(d).toLocaleString('id-ID')):'';
-    // Caret tidak boleh masuk ke dalam "Rp ", jadi dikunci minimal di 3.
-    const t=inp.value?Math.max(3, pos + (inp.value.length-pjg)):0;
-    try{ inp.setSelectionRange(t,t); }catch(_){}
-    if(sesudah) sesudah(bpRp(inp.value));
-  };
-  inp.onblur=function(){
-    const v=bpRp(inp.value);
-    inp.value=bpRpNilai(v);
-    if(sesudah) sesudah(v);
-  };
-}
-function bpRpPendek(n){
-  const v=Math.round(Number(n)||0);
-  if(!v) return '0';
-  if(v>=1e9) return (v/1e9).toFixed(v%1e9?1:0).replace('.',',')+' M';
-  if(v>=1e6) return (v/1e6).toFixed(v%1e6?1:0).replace('.',',')+' jt';
-  if(v>=1e3) return (v/1e3).toFixed(v%1e3?1:0).replace('.',',')+' rb';
-  return String(v);
-}
-function bpRpLengkap(n){
-  const v=Number(n)||0;
-  if(!v) return '';
-  const p=bpRpPendek(v);
-  return fmtRp(v)+(p===fmtNum(v)?'':(' \u00b7 '+p));
-}
 
 // ── Catatan & lampiran per kartu ─────────────────────────────
 function bpLampOf(brand, card){
   return ((agendaData&&agendaData.lampiran)||[])
     .filter(o=>String(o.brand)===String(brand) && String(o.card)===String(card));
 }
-function bpNoteHtml(c){
-  const isi=String(c.note||'');
-  return '<div class="bpsec"><div class="l">Catatan agenda</div>'
-    +'<textarea id="bpNote" class="pnote" rows="4" placeholder="Gambaran besar agenda ini \u2014 tujuan, lingkup, siapa terlibat\u2026">'
-    +bpEsc(isi)+'</textarea>'
-    +'<div class="muted" style="font-size:11px;margin-top:5px">'
-    +(c.diubahAt?('Terakhir diubah '+bpEsc(c.diubahAt)+(c.diubahOleh?(' oleh '+bpEsc(c.diubahOleh)):'')+'. '):'')
-    +'Tersimpan waktu kamu tekan <b>Simpan Semua</b>.</div></div>';
-}
-function bpLampHtml(c){
-  const ls=bpLampOf(c.brand, c.card);
-  if(!ls.length) return '';
-  return '<div class="bpsec"><div class="l">Lampiran \u00b7 '+ls.length+'</div>'
-    +'<div class="lampgrid">'+ls.map(o=>'<figure class="lamp">'
-      +'<a href="'+bpEsc(o.url)+'" target="_blank" rel="noopener"><img src="'+bpEsc(o.url)+'" alt="'+bpEsc(o.nama)+'" loading="lazy"></a>'
-      +'<figcaption><b>'+bpEsc(o.nama)+'</b><span>'+(Number(o.kb)||0)+' KB'+(o.kapan?(' \u00b7 '+bpEsc(o.kapan)):'')+'</span></figcaption>'
-      +'</figure>').join('')+'</div>'
-    +'<div class="muted" style="font-size:11px;margin-top:7px">Diunggah dari hub brand. Dari sini cuma bisa dilihat.</div></div>';
-}
-// ── Jembatan bentuk data ─────────────────────────────────────
-// Kalender, timeline, laporan, dan tab-tab lain membaca daftar datar per
-// subtask. Daripada menulis ulang semuanya, daftar itu diturunkan dari kartu.
-function hubNamaBOD(k){ return (k && k.kategori ? ('['+k.kategori+'] ') : '') + ((k&&k.judul)||''); }
 function hubSiapkanBOD(d){
   if(!d || !d.success) return d;
   const hariIni=new Date(); hariIni.setHours(0,0,0,0);
@@ -1788,57 +1358,6 @@ function bpPicChip(nama, kecil){
   return '<span class="picchip'+(kecil?' kcl':'')+'" style="background:'+w[0]+';color:'+w[1]+'">'
     +'\u{1F464} '+bpEsc(n)+'</span>';
 }
-// Kartu datang utuh dari server: subtask tersarang, bulan dan budget sudah jadi
-// kolom. Filter brand/bulan/status diterapkan di sini, bukan di daftar datar.
-function bpBuild(rows){
-  const f=agendaFilt||{};
-  const cocok=(k)=>{
-    if(f.brand && f.brand!=='(Semua)' && k.brand!==f.brand) return false;
-    if(f.bulan && f.bulan!=='(Semua)' && k.bulan!==f.bulan) return false;
-    if(f.status && f.status!=='(Semua)'){
-      if(!(k.subs||[]).some(s=>statusLabel(s.status)===f.status)) return false;
-    }
-    return true;
-  };
-  return ((agendaData&&agendaData.kartu)||[]).filter(cocok).map(k=>{
-    const c={
-      id:String(k.id||''), brand:String(k.brand||''),
-      judul:String(k.judul||''),   judul0:String(k.judul||''),
-      kat:String(k.kategori||''),  kat0:String(k.kategori||''),
-      bulan:String(k.bulan||''),   bulan0:String(k.bulan||''),
-      tahun:String(k.tahun||new Date().getFullYear()),
-      pic:String(k.pic||''),       pic0:String(k.pic||''),
-      bud:Number(k.budget)||0,     bud0:Number(k.budget)||0,
-      akt:Number(k.aktual)||0,     akt0:Number(k.aktual)||0,
-      note:String(k.catatan||''),  note0:String(k.catatan||''),
-      diubahOleh:String(k.diubahOleh||''), diubahAt:String(k.diubahAt||''),
-      rows:(k.subs||[]).map(s=>({
-        id:String(s.id||''),
-        sub:String(s.judul||''),      sub0:String(s.judul||''),
-        dl:String(s.deadline||''),    dl0:String(s.deadline||''),
-        nom:Number(s.nominal)||0,     nom0:Number(s.nominal)||0,
-        st:String(s.status||BP_ST[0]), st0:String(s.status||BP_ST[0]),
-        cat:String(s.catatan||''),    cat0:String(s.catatan||''), baru:false
-      }))
-    };
-    c.card=c.id;        // agency/lampiran/usulan berkunci id kartu
-    c.urut0=c.rows.map(r=>r.id).join('|');
-    c.ags=bpAgOf(c.brand,c.id);
-    c.ags0=JSON.parse(JSON.stringify(c.ags));
-    return c;
-  });
-}
-// Sidik jari isi agenda: dipakai untuk tahu kapan papan harus dibangun ulang.
-function bpSigOf(){
-  const f=agendaFilt||{};
-  const k=((agendaData&&agendaData.kartu)||[]).map(x=>[x.id,x.brand,x.judul,x.kategori,x.bulan,
-    x.pic,x.budget,x.aktual,x.catatan,
-    (x.subs||[]).map(s=>[s.id,s.judul,s.deadline,s.nominal,s.status,s.catatan].join('|')).join(';')
-  ].join('~')).join('#');
-  const a=((agendaData&&agendaData.agency)||[]).map(x=>[x.brand,x.card,x.agency,x.foto,x.video,x.design].join('|')).sort().join(';');
-  const u=((agendaData&&agendaData.usulan)||[]).map(x=>[x.brand,x.card,x.status,x.budget].join('|')).join(';');
-  return k+'##'+a+'##'+u+'##'+[f.brand,f.bulan,f.status].join('|');
-}
 const bpRowDirty=r=>!!(r.baru||r.sub!==r.sub0||r.dl!==r.dl0
   ||Number(r.nom)!==Number(r.nom0)||r.st!==r.st0||String(r.cat||'')!==String(r.cat0||''));
 const bpAgDirty=c=>JSON.stringify(c.ags||{})!==JSON.stringify(c.ags0||{});
@@ -1869,42 +1388,11 @@ function bpSnapshot(){
     }
   });
 }
-function bpApplyEdits(next){
-  (next||[]).forEach(c=>{
-    const e=bpEdits.kartu[c.id];
-    if(!e) return;
-    c.judul=e.judul; c.kat=e.kat; c.bulan=e.bulan; c.pic=e.pic;
-    c.bud=e.bud; c.akt=e.akt; c.note=e.note;
-    if(e.ags) c.ags=JSON.parse(JSON.stringify(e.ags));
-    if(e.rows) c.rows=e.rows.map(r=>{
-      const asal=c.rows.find(x=>x.id && x.id===r.id)||{};
-      return { id:r.id, sub:r.sub, sub0:asal.sub0!==undefined?asal.sub0:r.sub,
-        dl:r.dl, dl0:asal.dl0!==undefined?asal.dl0:r.dl,
-        nom:r.nom, nom0:asal.nom0!==undefined?asal.nom0:r.nom,
-        st:r.st, st0:asal.st0!==undefined?asal.st0:r.st,
-        cat:r.cat, cat0:asal.cat0!==undefined?asal.cat0:r.cat, baru:!!r.baru };
-    });
-  });
-  return next;
-}
 function bpSisa(iso){
   if(!iso) return null;
   const p=iso.split('-').map(Number), t=new Date(); t.setHours(0,0,0,0);
   return Math.round((new Date(p[0],p[1]-1,p[2])-t)/86400000);
 }
-function bpRp(s){
-  // Awalan "Rp" dibuang lebih dulu. Sejak kolom uang menampilkan "Rp 1,5jt",
-  // pola satuan di bawah tidak akan cocok selama awalan itu masih menempel,
-  // dan nilainya jatuh ke baris terakhir — terbaca 15, bukan 1.500.000.
-  const t=String(s||'').replace(/^\s*rp\.?\s*/i,'').trim(); if(!t) return 0;
-  const m=t.match(/^([0-9][0-9.,]*)\s*(jt|juta|rb|ribu|k|miliar|milyar|m)?$/i);
-  if(m && m[2]){
-    const mult={jt:1e6,juta:1e6,rb:1e3,ribu:1e3,k:1e3,m:1e9,miliar:1e9,milyar:1e9}[m[2].toLowerCase()]||1;
-    return Math.round((parseFloat(m[1].replace(/\./g,'').replace(',','.'))||0)*mult);
-  }
-  return Number(t.replace(/[^0-9]/g,''))||0;
-}
-const BP_SORT_LBL={urut:'Bawaan',tertinggal:'Paling tertinggal',selesai:'Paling selesai'};
 // Urutkan kartu di dalam tiap kolom berdasarkan penyelesaian (done / total subtask).
 function bpUrut(list){
   if(bpSort==='urut') return list;
@@ -1956,43 +1444,6 @@ function bpBoardHtml(){
         ||'<div class="bpempty">'+(SENTUH?'kosong':'seret ke sini')+'</div>')+'</div></section>';
   }).join('');
 }
-// ── Riwayat: apa yang berubah sejak terakhir buka ─────────────
-// Patokannya disimpan di browser ini, jadi sifatnya pengingat pribadi.
-const BRIW_KUNCI='nrnRiwayatDibacaBOD';
-function bpRiwTerakhir(){ try{ return localStorage.getItem(BRIW_KUNCI)||''; }catch(_){ return ''; } }
-function bpRiwTandai(){
-  const r=((agendaData&&agendaData.riwayat)||[]);
-  try{ localStorage.setItem(BRIW_KUNCI, (r.length?String(r[0].waktu||''):'')||new Date().toISOString()); }catch(_){}
-}
-function bpRiwBaru(){
-  const br=(agendaFilt&&agendaFilt.brand)||'(Semua)';
-  const r=((agendaData&&agendaData.riwayat)||[]).filter(x=>br==='(Semua)'||x.brand===br);
-  const batas=bpRiwTerakhir();
-  return batas ? r.filter(x=>String(x.waktu||'')>batas) : r.slice(0,12);
-}
-function bpRiwHtml(){
-  const baru=bpRiwBaru();
-  if(!baru.length) return '';
-  const batas=bpRiwTerakhir();
-  const uangNya=b=>/nominal|aktual|budget/i.test(String(b||''));
-  const baris=baru.map(function(x){
-    const rapi=v=>{ const t=String(v||''); return (uangNya(x.bidang)&&/^[0-9]+$/.test(t))?fmtRp(+t):t; };
-    const dari=rapi(x.dari), jadi=rapi(x.jadi);
-    const nilai=dari?('<i>'+bpEsc(dari)+'</i> \u2192 '+bpEsc(jadi)):bpEsc(jadi);
-    const sub=x.subtask?(' \u00b7 '+bpEsc(bpBrief(x.subtask))):'';
-    return '<div class="rr"><span class="w">'+bpEsc(x.label||'')+'</span>'
-      +'<span class="c">'+bpEsc(x.brand)+' \u00b7 '+bpKatChip(x.card,true)+bpEsc(bpJudul(x.card))+sub+'</span>'
-      +'<span class="d">'+bpEsc(x.bidang||'')+': '+nilai+'</span></div>';
-  }).join('');
-  return '<div class="riw" id="bpRiwBox"><div class="rh">'
-    +'<b>\u{1F514} '+baru.length+' perubahan'+(batas?' sejak terakhir kamu buka':' terbaru')+'</b>'
-    +'<span style="flex:1"></span><button class="tab" id="bpRiwOk">Tandai sudah dibaca</button></div>'
-    +'<div class="rl">'+baris+'</div></div>';
-}
-function bpRiwWire(){
-  const b=$('#bpRiwOk');
-  if(b) b.onclick=()=>{ bpRiwTandai(); const k=$('#bpRiwBox'); if(k) k.remove(); };
-}
 
 // ── Esc menutup laci yang sedang terbuka ─────────────────────
 document.addEventListener('keydown', function(e){
@@ -2008,25 +1459,6 @@ document.addEventListener('keydown', function(e){
   bpClose(); e.preventDefault();
 });
 
-function renderAgendaPapanBOD(rows){
-  // Bangun ulang setiap kali baris hasil filter berubah — kalau tidak, papan
-  // tetap menampilkan brand/bulan lama padahal filternya sudah diganti.
-  const sig=bpSigOf();
-  if(bpData===null || bpSig!==sig){ bpSnapshot(); bpData=bpApplyEdits(bpBuild()); bpSig=sig; }
-  return '<div class="note" style="margin:8px 0">🗂 Kolom papan mengikuti bulan tiap agenda. '
-    +(SENTUH
-      ? '<b>Ketuk kartu</b> untuk membereskan tanggal, nominal, status, dan catatan subtask. Untuk memindah bulan, ketuk kartunya lalu ubah <b>Bulan</b> di bagian atas. '
-      : '<b>Seret kartu</b> antar bulan untuk menjadwalkan ulang, <b>klik kartu</b> untuk membereskan tanggal, nominal, dan status subtask. ')
-    +'Perubahan langsung berlaku setelah Simpan.</div>'
-    +'<div class="toolbar" style="margin-bottom:8px"><button class="tab" id="bpSave" disabled>💾 Simpan Semua</button>'
-    +'<span class="lbl" id="bpDirty"></span>'
-    +'<button class="tab" id="bpReset" style="display:none">↺ Batalkan perubahan</button>'
-    +'<span style="flex:1"></span><span class="lbl">Urutkan</span>'
-    +['urut','tertinggal','selesai'].map(k=>'<button class="tab'+(bpSort===k?' on':'')
-      +'" data-bpsort="'+k+'">'+BP_SORT_LBL[k]+'</button>').join('')+'</div>'
-    +'<div class="bppapan" id="bpBoard">'+bpBoardHtml()+'</div>'
-    +bpHapusHtml()+'<div id="bpDrawHost"></div>';
-}
 function bpDock(){
   bpSnapshot();
   const b=$('#bpSave'), c=$('#bpDirty'), r=$('#bpReset'); if(!b) return;
@@ -2034,445 +1466,9 @@ function bpDock(){
   b.disabled=n===0; c.textContent=n?(n+' kartu diubah'):''; r.style.display=n?'':'none';
 }
 function bpRedraw(){ const b=$('#bpBoard'); if(!b) return; b.innerHTML=bpBoardHtml(); bpDock(); }
-function bpRowHtml(r,idx){
-  const s=bpSisa(r.dl), warn=!r.dl||!(Number(r.nom)>0);
-  return '<div class="bprow'+(warn?' warn':'')+(String(r.cat||'').trim()?' adacat':'')+'" data-bpr="'+idx+'">'
-    +'<div class="g1">'
-    +'<button class="grip" type="button" data-grip="'+idx+'" aria-label="Seret untuk mengurutkan" title="Seret untuk mengurutkan">⠿</button>'
-    +'<input class="ps" value="'+bpEsc(r.sub)+'" placeholder="Nama subtask"'
-    +'>'
-    +'<input class="pd" type="date" value="'+bpEsc(r.dl)+'">'
-    +'<input class="pn" value="'+bpRpNilai(r.nom)+'" placeholder="Rp 0">'
-    +'<select class="pst">'+BP_ST.map(o=>'<option value="'+o+'"'+(o===r.st?' selected':'')+'>'+o+'</option>').join('')+'</select>'
-    +'<button class="del" data-bpdel="'+idx+'" title="Hapus baris">&times;</button></div>'
-    +'<div class="cat"><span class="ic">📝</span>'
-    +'<input class="pc" value="'+bpEsc(r.cat||'')+'" placeholder="Catatan — kendala, mundur berapa lama, alasannya…"></div>'
-    +'<div class="gen">'+(r.nom>0?('nominal '+fmtRp(r.nom)):'tanpa nominal')
-    +(s===null?' · tanpa tanggal':(' · '+(s<0?((-s)+' hari lewat'):(s+' hari lagi'))))
-    +(r.st==='Selesai'?' · ✓ selesai':'')+'</div></div>';
-}
-function bpDrawHtml(c){
-  const pro=c.rows.reduce((s,r)=>s+(Number(r.nom)||0),0);
-  const daftarPic=(function(){
-    const d=((agendaData&&agendaData.picList)||[]).slice();
-    (bpData||[]).forEach(x=>{ const n=String(x.pic||'').trim(); if(n && d.indexOf(n)<0) d.push(n); });
-    return d.sort((a,b)=>a.toLowerCase().localeCompare(b.toLowerCase()));
-  })();
-  return '<div class="bpscrim" data-bpclose></div><aside class="bpdraw" role="dialog" aria-modal="true">'
-    +'<div class="h"><div style="flex:1;min-width:0"><div class="eb">'+bpEsc(c.brand)+' \u00b7 '+bpEsc(c.bulan||'tanpa bulan')+' '+bpEsc(c.tahun||'')+'</div>'
-    +'<h3>'+bpChipKode(c.kat)+bpEsc(c.judul)+'</h3></div><button class="x" data-bpclose>&times;</button></div>'
-    +'<div class="b">'
-    +'<div class="bpsec"><div class="l">Jenis agenda</div>'
-    +'<div class="bpchips" id="bpKat">'
-    +'<button type="button" class="tab'+(c.kat?'':' on')+'" data-kat="">Tanpa jenis</button>'
-    +BP_KAT2.map(k=>'<button type="button" class="tab'+(k.kode===c.kat?' on':'')
-      +'" data-kat="'+k.kode+'">'+bpEsc(k.label)+'</button>').join('')+'</div></div>'
-    +'<div class="bpsec"><div class="l">Judul agenda</div>'
-    +'<input id="bpJudulInp" value="'+bpEsc(c.judul)+'" placeholder="Judul agenda" style="width:100%">'
-    +'<div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-top:8px">'
-    +'<span class="muted" style="font-size:11.5px">Bulan</span>'
-    +'<select id="bpMon">'+MONTHS.map(m=>'<option'+(m===c.bulan?' selected':'')+'>'+m+'</option>').join('')+'</select></div>'
-    +'<div class="muted" style="font-size:11.5px;margin-top:5px">Mengubah bulan menggeser semua tanggal subtask sebanyak selisihnya.</div></div>'
-    +'<div class="bpsec"><div class="l">Penanggung jawab</div>'
-    +'<div class="bpchips" id="bpPicBox">'
-    +'<button type="button" class="tab'+(c.pic?'':' on')+'" data-pic="">Belum ditentukan</button>'
-    +daftarPic.map(n=>'<button type="button" class="tab'+(n===c.pic?' on':'')
-      +'" data-pic="'+bpEsc(n)+'">'+bpEsc(n)+'</button>').join('')
-    +'<button type="button" class="tab" id="bpPicBaru">+ orang baru</button></div></div>'
-    +bpAktHtml(c)
-    +bpAgHtml(c)
-    +'<div class="bpsec"><div class="l">Subtask \u00b7 '+c.rows.length+' baris</div>'
-    +'<div class="bpchips"><button class="tab" id="bpAdd">+ Baris</button>'
-    +'<button class="tab" data-bpb="7">Semua +7 hari</button>'
-    +'<button class="tab" data-bpb="30">Semua +1 bulan</button>'
-    +'<button class="tab" data-bpb="eom">Semua ke akhir bulan</button></div>'
-    +'<div id="bpRows">'+c.rows.map((r,i)=>bpRowHtml(r,i)).join('')+'</div>'
-    +'<div class="muted" style="font-size:11.5px;margin-top:7px">Total proyeksi kartu ini <b>'+fmtRp(pro)+'</b>. '
-    +'Subtask yang diubah isinya naik sendiri jadi <b>Sedang jalan</b> \u2014 <b>Selesai</b> tetap ditandai sendiri.</div></div>'
-    +bpNoteHtml(c)
-    +bpLampHtml(c)
-    +'</div><div class="f" id="bpFootA"><button class="tab del" id="bpHapus">\u{1F5D1} Hapus agenda</button>'
-    +'<button class="tab" data-bpclose>Tutup</button><span style="flex:1"></span>'
-    +'<button class="tab on" id="bpDone">Selesai</button></div>'
-    +'<div class="f fdel" id="bpFootB" style="display:none">'
-    +'<span class="fq"><b>'+bpEsc(c.judul)+'</b> ('+bpEsc(c.brand)+') \u2014 arsipkan atau hapus betulan? '
-    +'Arsip bisa dipulihkan kapan saja. Hapus betulan membuang '+c.rows.length+' subtask, catatan, '
-    +'agency, dan lampirannya sekaligus, dan tidak bisa dibatalkan.</span>'
-    +'<span class="fbtn"><button class="tab" id="bpBatalHapus">Batal</button>'
-    +'<button class="tab" id="bpArsip">Arsipkan</button>'
-    +'<button class="tab del" id="bpYaHapus">Hapus betulan</button></span></div></aside>';
-}
-// Budget disepakati bisa diubah dari sini; usulan brand tetap lewat approval.
-// Yang bisa diisi realisasinya, supaya selisihnya kelihatan tanpa buka sheet.
-function bpAktHtml(c){
-  return '<div class="bpsec"><div class="l">Anggaran</div>'
-    +'<div class="bpag"><label>Budget disepakati'
-    +'<input id="bpBud" class="agn" style="width:170px" value="'+bpRpNilai(c.bud)+'" placeholder="Rp 0"></label>'
-    +'<label>Aktual terpakai'
-    +'<input id="bpAkt" class="agn" style="width:150px" value="'+bpRpNilai(c.akt)+'" placeholder="Rp 0"></label></div>'
-    +'<div class="muted" id="bpAktMeter" style="font-size:11.5px;margin-top:6px"></div></div>';
-}
-function bpMeterHtml(c){
-  const est=Number(c.bud)||0;
-  const pro=c.rows.reduce((s,r)=>s+(Number(r.nom)||0),0);
-  const akt=Number(c.akt)||0, b=[];
-  b.push(est?('Budget <b>'+fmtRp(est)+'</b>'):'Budget belum diisi');
-  b.push('Proyeksi <b>'+fmtRp(pro)+'</b>'+(est?(' ('+Math.round(pro/est*100)+'%)'):''));
-  b.push(akt?('Aktual <b>'+fmtRp(akt)+'</b>'+(est?(' ('+Math.round(akt/est*100)+'%)'):'')):'Aktual belum diisi');
-  let ekor='';
-  if(est){
-    const pakai=akt||pro, lebih=pakai-est;
-    ekor = lebih>0 ? ('<br><b style="color:var(--red)">Lewat '+fmtRp(lebih)+'</b> dari budget'+(akt?'':' (baru proyeksi)'))
-         : lebih<0 ? ('<br>Sisa '+fmtRp(-lebih)+(akt?'':' menurut proyeksi'))
-                   : '<br>Pas dengan budget';
-  }
-  return b.join(' \u00b7 ')+ekor;
-}
-function bpAktSync(c){ const m=$('#bpAktMeter'); if(m) m.innerHTML=bpMeterHtml(c); }
-// Satu kartu boleh memakai beberapa agency sekaligus. Tiap agency punya
-// barisnya sendiri dan hanya menampilkan output yang jadi tugasnya —
-// Akronim mengerjakan Design, Tenshi/Holding mengerjakan Foto & Video.
-const BP_BIDANG={'Tenshi Studio':['foto','video'],'Akronim':['design'],'Holding':['foto','video']};
-const BP_LABEL={foto:'\u{1F4F7} Foto', video:'\u{1F3A5} Video', design:'\u{1F3A8} Design'};
-function bpAgKosong(){ return {foto:0,video:0,design:0}; }
 function bpAgTotal(a){ a=a||{}; return (Number(a.foto)||0)+(Number(a.video)||0)+(Number(a.design)||0); }
-function bpAgHtml(c){
-  const n=v=>Number(v)?String(Number(v)):'';
-  const blok=BP_AG.map(function(nama){
-    const a=(c.ags||{})[nama]||bpAgKosong();
-    const field=BP_BIDANG[nama].map(function(k){
-      return '<label class="agf">'+BP_LABEL[k]
-        +'<input class="agn" type="number" min="0" data-ag="'+bpEsc(nama)+'" data-bid="'+k+'" value="'+n(a[k])+'"></label>';
-    }).join('');
-    return '<div class="agblok'+(bpAgTotal(a)>0?' on':'')+'">'
-      +'<div class="agnm">'+bpEsc(nama)+'</div><div class="agfs">'+field+'</div></div>';
-  }).join('');
-  return '<div class="bpsec"><div class="l">Agency</div>'
-    +'<div class="aglist">'+blok+'</div>'
-    +'<div class="muted" style="font-size:11.5px;margin-top:7px">Isi jumlah output di agency yang mengerjakan. '
-    +'Boleh lebih dari satu. Yang dibiarkan nol berarti tidak dipakai.</div></div>';
-}
-function bpAgSync(c){
-  const h=$('#bpDrawHost'); if(!h) return;
-  h.querySelectorAll('.agblok').forEach(function(el){
-    const nama=el.querySelector('.agnm').textContent;
-    el.classList.toggle('on', bpAgTotal((c.ags||{})[nama])>0);
-  });
-}
-function bpOpenCard(i){
-  const c=(bpData||[])[i]; if(!c) return;
-  bpSel=i; $('#bpDrawHost').innerHTML=bpDrawHtml(c); bpWireDraw(c);
-}
 function bpClose(){ bpSel=null; const h=$('#bpDrawHost'); if(h) h.innerHTML=''; bpRedraw(); }
-function bpRefreshRows(c){
-  const box=$('#bpRows'); if(!box) return;
-  box.innerHTML=c.rows.map((r,i)=>bpRowHtml(r,i)).join('');
-  bpWireRows(c); bpDock();
-}
-// ── Seret-urut subtask ───────────────────────────────────────
-// Pakai Pointer Events, bukan HTML5 drag-and-drop: yang terakhir tidak pernah
-// aktif di browser HP, padahal laci ini banyak dipakai dari HP.
-// Posisi disimpan di kolom "Urutan" sheet override; tanpa itu urutannya kembali
-// mengikuti deadline begitu halaman dimuat ulang.
-let bpSeret=null;
 
-// Pindahkan baris, lalu beri nomor urut ulang ke SEMUA baris kartu itu.
-// Yang benar-benar berubah saja yang nanti terkirim, karena papanRowDirty
-// membandingkan ur dengan ur0.
-function bpPindahBaris(c, dari, ke){
-  if(!c || dari===ke || dari==null || ke==null) return false;
-  if(dari<0 || ke<0 || dari>=c.rows.length || ke>=c.rows.length) return false;
-  const r=c.rows.splice(dari,1)[0];
-  c.rows.splice(ke,0,r);
-  c.rows.forEach((x,i)=>{ x.ur=i+1; });
-  return true;
-}
-
-// Baris sasaran dihitung dari posisi Y terhadap titik tengah tiap baris.
-// Lebih andal daripada elementFromPoint, yang ikut terganggu oleh elemen
-// yang sedang diseret dan oleh hit-test yang meleset saat halaman belum repaint.
-function bpIndexDariY(box, y){
-  const baris=[...box.querySelectorAll('[data-bpr]')];
-  for(let i=0;i<baris.length;i++){
-    const b=baris[i].getBoundingClientRect();
-    if(y < b.top + b.height/2) return i;
-  }
-  return baris.length-1;
-}
-
-function bpWireGrip(c){
-  const box=$("#bpRows"); if(!box) return;
-  box.querySelectorAll('[data-grip]').forEach(function(g){
-    g.onpointerdown=function(ev){
-      if(ev.preventDefault) ev.preventDefault();
-      const baris=g.closest('[data-bpr]'); if(!baris) return;
-      bpSeret={dari:+g.dataset.grip, ke:+g.dataset.grip};
-      baris.classList.add('geser');
-      try{ g.setPointerCapture(ev.pointerId); }catch(_){}
-
-      const pindah=function(e){
-        if(!bpSeret) return;
-        const ke=bpIndexDariY(box, e.clientY);
-        if(ke===bpSeret.ke) return;
-        box.querySelectorAll('.sasaran').forEach(x=>x.classList.remove('sasaran'));
-        const el=box.querySelectorAll('[data-bpr]')[ke];
-        if(el) el.classList.add('sasaran');
-        bpSeret.ke=ke;
-      };
-      const lepas=function(){
-        g.removeEventListener('pointermove', pindah);
-        g.removeEventListener('pointerup', lepas);
-        g.removeEventListener('pointercancel', lepas);
-        const g2=bpSeret; bpSeret=null;
-        box.querySelectorAll('.sasaran').forEach(x=>x.classList.remove('sasaran'));
-        baris.classList.remove('geser');
-        if(g2 && bpPindahBaris(c, g2.dari, g2.ke)) bpRefreshRows(c);
-      };
-      g.addEventListener('pointermove', pindah);
-      g.addEventListener('pointerup', lepas);
-      g.addEventListener('pointercancel', lepas);
-    };
-  });
-}
-
-function bpWireRows(c){
-  const box=$('#bpRows'); if(!box) return;
-  box.querySelectorAll('[data-bpr]').forEach(el=>{
-    const r=c.rows[+el.dataset.bpr]; if(!r) return;
-    const gen=el.querySelector('.gen');
-    const upd=()=>{
-      const sisa=bpSisa(r.dl);
-      gen.innerHTML=(r.nom>0?('nominal '+fmtRp(r.nom)):'tanpa nominal')
-        +(sisa===null?' · tanpa tanggal':(' · '+(sisa<0?((-sisa)+' hari lewat'):(sisa+' hari lagi'))))
-        +(r.st==='Selesai'?' · ✓ selesai':'');
-      bpDock();
-    };
-    const nm=el.querySelector('.ps');
-    nm.oninput=e=>{ r.sub=e.target.value; upd(); };
-    el.querySelector('.pd').onchange=e=>{ r.dl=e.target.value; bpRefreshRows(c); };
-    el.querySelector('.pst').onchange=e=>{
-      r.st = e.target.value;
-      bpRefreshRows(c);
-    };
-    bpRpWire(el.querySelector('.pn'), v=>{ r.nom=v; upd(); });
-    el.querySelector('.pc').oninput=e=>{ r.cat=e.target.value;
-      el.classList.toggle('adacat', !!e.target.value.trim()); bpDock(); };
-  });
-  box.querySelectorAll('[data-bpdel]').forEach(b=>b.onclick=()=>{
-    c.rows.splice(+b.dataset.bpdel,1);
-    c.rows.forEach((x,i)=>{ if(x.ur!==null) x.ur=i+1; });
-    bpRefreshRows(c);
-  });
-  bpWireGrip(c);
-}
-function bpGeser(c, ke){
-  const from=MONTHS.indexOf(c.bulan), to=MONTHS.indexOf(ke);
-  c.bulan=ke;
-  if(from<0||to<0) return;
-  const d=to-from;
-  c.rows.forEach(r=>{ if(!r.dl) return;
-    const p=r.dl.split('-').map(Number), t=new Date(p[0],p[1]-1+d,1);
-    const last=new Date(t.getFullYear(),t.getMonth()+1,0).getDate();
-    r.dl=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(Math.min(p[2],last)).padStart(2,'0');
-  });
-}
-function bpWireDraw(c){
-  const h=$('#bpDrawHost');
-  h.onclick=e=>{ if(e.target.closest('[data-bpclose]')) bpClose(); };
-  $('#bpMon').onchange=e=>{ bpGeser(c,e.target.value); bpOpenCard(bpSel); };
-  bpAktSync(c);
-  // Dulu punya onblur sendiri, jadi huruf baru dibersihkan setelah pindah
-  // fokus. Lewat bpRpWire ia ikut aturan yang sama dengan kolom uang lain.
-  bpRpWire($('#bpAkt'), v=>{ c.akt=v; bpAktSync(c); bpDock(); });
-  bpAgSync(c);
-  h.querySelectorAll('[data-ag]').forEach(function(inp){
-    inp.oninput=function(e){
-      const nama=inp.dataset.ag, bid=inp.dataset.bid;
-      if(!c.ags) c.ags={};
-      if(!c.ags[nama]) c.ags[nama]=bpAgKosong();
-      c.ags[nama][bid]=Math.max(0,Number(e.target.value)||0);
-      bpAgSync(c); bpDock();
-    };
-  });
-  $('#bpAdd').onclick=()=>{
-    const last=c.rows[c.rows.length-1];
-    c.rows.push({id:'',sub:'',sub0:'',dl:(last&&last.dl)||'',dl0:'',nom:0,nom0:0,st:BP_ST[0],st0:'',cat:'',cat0:'',baru:true});
-    bpRefreshRows(c);
-    const inp=document.querySelectorAll('#bpRows .ps'); if(inp.length) inp[inp.length-1].focus();
-  };
-  h.querySelectorAll('[data-bpb]').forEach(b=>b.onclick=()=>{
-    const k=b.dataset.bpb;
-    c.rows.forEach(r=>{ if(!r.dl) return;
-      const p=r.dl.split('-').map(Number); let d=new Date(p[0],p[1]-1,p[2]);
-      if(k==='eom') d=new Date(p[0],p[1],0); else d.setDate(d.getDate()+ +k);
-      r.dl=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-    });
-    bpRefreshRows(c);
-  });
-  $('#bpDone').onclick=bpClose;
-  const nt=$('#bpNote');
-  if(nt) nt.oninput=e=>{ c.note=e.target.value; bpDock(); };
-  const judulKe=()=>{ const t=$('#bpDrawHost').querySelector('.bpdraw h3');
-    if(t) t.innerHTML=bpChipKode(c.kat)+bpEsc(c.judul); };
-  const ji=$('#bpJudulInp');
-  if(ji) ji.oninput=e=>{ c.judul=e.target.value; judulKe(); bpDock(); };
-  h.querySelectorAll('#bpKat [data-kat]').forEach(function(b){
-    b.onclick=function(){
-      c.kat=b.dataset.kat;
-      h.querySelectorAll('#bpKat [data-kat]').forEach(x=>x.classList.toggle('on', x===b));
-      judulKe(); bpDock();
-    };
-  });
-  const picWire=()=>{
-    h.querySelectorAll('#bpPicBox [data-pic]').forEach(function(b){
-      b.onclick=function(){
-        c.pic=b.dataset.pic;
-        h.querySelectorAll('#bpPicBox [data-pic]').forEach(x=>x.classList.toggle('on', x===b));
-        bpDock();
-      };
-    });
-    const nb=$('#bpPicBaru');
-    if(nb) nb.onclick=()=>{
-      const n=prompt('Nama penanggung jawab:', '');
-      if(n===null) return;
-      const t=String(n).trim();
-      if(!t){ alert('Nama kosong.'); return; }
-      c.pic=t; bpOpenCard(bpSel);
-    };
-  };
-  picWire();
-  bpRpWire($('#bpBud'), v=>{ c.bud=v; bpAktSync(c); bpDock(); });
-  $('#bpHapus').onclick=()=>{ $('#bpFootA').style.display='none'; $('#bpFootB').style.display=''; };
-  $('#bpBatalHapus').onclick=()=>{ $('#bpFootB').style.display='none'; $('#bpFootA').style.display=''; };
-  $('#bpArsip').onclick=()=>bpArsip(c);
-  $('#bpYaHapus').onclick=()=>bpHapus(c);
-  bpWireRows(c);
-}
-function bpWireBoard(){
-  const board=$('#bpBoard'); if(!board) return;
-  board.onclick=e=>{ const t=e.target.closest('[data-bpt]'); if(t&&!t.classList.contains('dragging')) bpOpenCard(+t.dataset.bpt); };
-  board.ondragstart=e=>{ const t=e.target.closest('[data-bpt]'); if(!t) return;
-    bpDrag=+t.dataset.bpt; t.classList.add('dragging'); e.dataTransfer.effectAllowed='move';
-    try{ e.dataTransfer.setData('text/plain', String(bpDrag)); }catch(_){} };
-  board.ondragend=e=>{ const t=e.target.closest('[data-bpt]'); if(t) t.classList.remove('dragging');
-    board.querySelectorAll('.bpcol.over').forEach(c=>c.classList.remove('over')); bpDrag=null; };
-  board.ondragover=e=>{ const col=e.target.closest('[data-bpcol]'); if(!col||bpDrag===null) return;
-    e.preventDefault(); board.querySelectorAll('.bpcol.over').forEach(c=>{ if(c!==col) c.classList.remove('over'); });
-    col.classList.add('over'); };
-  board.ondrop=e=>{ const col=e.target.closest('[data-bpcol]'); if(!col||bpDrag===null) return;
-    e.preventDefault(); const i=bpDrag; bpDrag=null;
-    const c=(bpData||[])[i], ke=col.dataset.bpcol;
-    if(!c||c.bulan===ke||ke==='(tanpa bulan)'){ bpRedraw(); return; }
-    bpGeser(c,ke); bpRedraw();
-  };
-}
-async function bpSimpan(){
-  bpSnapshot();
-  const daftar=(bpData||[]).filter(bpCardDirty);
-  if(!daftar.length){ alert('Tidak ada perubahan.'); return; }
-  const b=$('#bpSave'); b.disabled=true; b.textContent='Menyimpan…';
-  const kirim=(body)=>fetch(APPS_SCRIPT_URL,{method:'POST',body:JSON.stringify(
-    Object.assign({password:BOD_PW, oleh:'BOD'}, body))}).then(r=>r.json());
-  let nKartu=0, nSub=0, nAg=0; const gagal=[];
-  for(const c of daftar){
-    const nama=c.judul||c.id;
-    if(!String(c.judul||'').trim()){ gagal.push(nama+': judul kosong'); continue; }
-    try{
-      if(bpKartuDirty(c)){
-        const j=await kirim({ type:'simpanKartu', brand:c.brand, id:c.id, judul:c.judul,
-          kategori:c.kat, bulan:c.bulan, tahun:c.tahun, pic:c.pic,
-          budget:Number(c.bud)||0, aktual:Number(c.akt)||0, catatan:String(c.note||'') });
-        if(!j.success) { gagal.push(nama+': '+(j.error||'')); continue; }
-        nKartu++;
-      }
-      if(bpSubDirty(c)){
-        const items=c.rows.filter(r=>String(r.sub||'').trim()).map(r=>({
-          id:r.baru?'':r.id, judul:r.sub, deadline:r.dl, nominal:Number(r.nom)||0,
-          status:r.st, catatan:String(r.cat||'') }));
-        const j=await kirim({ type:'simpanSubtask', brand:c.brand, idKartu:c.id, items:items });
-        if(!j.success) { gagal.push(nama+' (subtask): '+(j.error||'')); continue; }
-        nSub+=(j.count||items.length);
-      }
-      if(bpAgDirty(c)){
-        const nm={}; BP_AG.forEach(n=>nm[n]=1);
-        Object.keys(c.ags||{}).forEach(n=>nm[n]=1);
-        Object.keys(c.ags0||{}).forEach(n=>nm[n]=1);
-        const items=[];
-        Object.keys(nm).forEach(function(n){
-          const kini=(c.ags||{})[n]||bpAgKosong(), dulu=(c.ags0||{})[n];
-          if(!dulu && bpAgTotal(kini)===0) return;
-          if(dulu && JSON.stringify(kini)===JSON.stringify(dulu)) return;
-          items.push({ card:c.id, bulan:c.bulan, tahun:c.tahun, agency:n,
-            foto:Number(kini.foto)||0, video:Number(kini.video)||0, design:Number(kini.design)||0 });
-        });
-        if(items.length){
-          const j=await kirim({ type:'editAgencyKartu', brand:c.brand, items:items });
-          if(!j.success){ gagal.push(nama+' (agency): '+(j.error||'')); continue; }
-          if(j.warning) gagal.push(nama+' (agency): '+j.warning);
-          nAg+=items.length;
-        }
-      }
-    }catch(e){ gagal.push(nama+': gagal terhubung'); }
-  }
-  const kabar=[];
-  if(nKartu) kabar.push(nKartu+' agenda');
-  if(nSub)   kabar.push(nSub+' subtask');
-  if(nAg)    kabar.push(nAg+' agency');
-  b.textContent='💾 Simpan Semua';
-  if(gagal.length) alert('Sebagian gagal —\n'+gagal.join('\n'));
-  else alert('✅ '+kabar.join(' + ')+' tersimpan.');
-  bpEdits={kartu:{}};
-  await bpMuatUlangAgenda();
-}
-// ── Hapus agenda ─────────────────────────────────────────────
-// Dua jalan keluar: arsip (bisa dipulihkan, datanya utuh) dan hapus betulan
-// (kartu, subtask, agency, lampiran, usulan ikut terbuang).
-async function bpKirimHapus(brand, id, mode){
-  const body = (mode==='hapus')
-    ? { type:'hapusKartu', brand:brand, password:BOD_PW, id:id, oleh:'BOD' }
-    : { type:'arsipKartu', brand:brand, password:BOD_PW, id:id, oleh:'BOD', arsip: mode==='arsip' };
-  const res=await fetch(APPS_SCRIPT_URL,{method:'POST',body:JSON.stringify(body)});
-  return res.json();
-}
-async function bpHapus(c){
-  const b=$('#bpYaHapus'); b.disabled=true; b.textContent='Menghapus\u2026';
-  try{
-    const j=await bpKirimHapus(c.brand, c.id, 'hapus');
-    if(!j.success){ alert('Gagal: '+(j.error||'')); b.disabled=false; b.textContent='Hapus betulan'; return; }
-    bpSel=null; const h=$('#bpDrawHost'); if(h) h.innerHTML='';
-    await bpMuatUlangAgenda();
-  }catch(e){ alert('Gagal terhubung ke server.'); b.disabled=false; b.textContent='Hapus betulan'; }
-}
-async function bpPulihkan(brand, id, btn){
-  btn.disabled=true; btn.textContent='Memulihkan\u2026';
-  try{
-    const j=await bpKirimHapus(brand, id, 'pulih');
-    if(!j.success){ alert('Gagal: '+(j.error||'')); btn.disabled=false; btn.textContent='Pulihkan'; return; }
-    await bpMuatUlangAgenda();
-  }catch(e){ alert('Gagal terhubung ke server.'); btn.disabled=false; btn.textContent='Pulihkan'; }
-}
-function bpHapusHtml(){
-  // Ikut filter brand yang sedang aktif, supaya daftarnya tidak membingungkan.
-  const br=(agendaFilt&&agendaFilt.brand)||'(Semua)';
-  const hp=((agendaData&&agendaData.arsip)||[]).filter(o=>br==='(Semua)'||o.brand===br);
-  if(!hp.length) return '';
-  return '<div class="hplist"><div class="l">\u{1F5C3} Agenda diarsipkan \u00b7 '+hp.length+'</div>'
-    +hp.map(o=>'<div class="hprow"><span class="nm">'+bpChipKode(o.kategori,true)+bpEsc(o.judul)
-      +' <span class="wk">\u00b7 '+bpEsc(o.brand)+'</span></span>'
-      +'<span class="wk">'+bpEsc(o.bulan||'')+' '+bpEsc(o.tahun||'')+' \u00b7 '+((o.subs||[]).length)+' subtask</span>'
-      +'<button class="tab" data-pulih="'+bpEsc(o.id)+'" data-pulihbr="'+bpEsc(o.brand)+'">Pulihkan</button></div>').join('')
-    +'<div class="muted" style="font-size:11px;margin-top:7px">Arsip tidak ikut dihitung di papan maupun keuangan, '
-    +'tapi datanya utuh dan bisa dipulihkan kapan saja.</div></div>';
-}
-
-function wireAgendaPapanBOD(){
-  bpWireBoard(); bpDock();
-  document.querySelectorAll('[data-bpsort]').forEach(b=>b.onclick=()=>{ bpSort=b.dataset.bpsort; renderAgenda(); });
-  document.querySelectorAll('[data-pulih]').forEach(b=>b.onclick=()=>bpPulihkan(b.dataset.pulihbr, b.dataset.pulih, b));
-  const s=$('#bpSave'), r=$('#bpReset');
-  if(s) s.onclick=bpSimpan;
-  if(r) r.onclick=()=>{ bpEdits={kartu:{}}; bpData=null; bpSig=null; renderAgenda(); };
-}
 
 /* ══════════ CETAK LAPORAN (dokumen, bukan jiplakan layar) ══════════
    Blok identik di nrn-inquiry-form & nrn-dashboard — ubah di dua-duanya.
@@ -3898,23 +2894,6 @@ function spDonat(b){
     +'<div class="spdc"><span class="num" style="font-size:23px;font-weight:700">'+tot+'</span>'
     +'<span class="spdr" style="font-size:10.5px">berjalan</span></div></div>'
     +'<div class="spdl">'+leg+'</div></div>'+kaki;
-}
-function spCorong(b){
-  const semua=b.perTahap||[];
-  // Tahap tertutup DIKELUARKAN dari corong. Kalau ikut, batang terpanjang
-  // gampang jadi "Batal" atau "Selesai" \u2014 yang justru bukan bagian dari
-  // aliran pipeline, dan membuat skala batang menyesatkan. Keduanya tetap
-  // dilaporkan, tapi sebagai angka di bawah, bukan sebagai batang.
-  const tutup=semua.filter(x=>/^(selesai|batal)$/i.test(x.tahap)&&x.jumlah);
-  const t=semua.filter(x=>x.jumlah&&!/^(selesai|batal)$/i.test(x.tahap));
-  const kaki=tutup.length?'<div class="spkaki">'+tutup.map(x=>escS(x.tahap)+' <b>'+x.jumlah+'</b>').join(' \u00b7 ')+'</div>':'';
-  if(!t.length) return '<div class="ins-foot">Tidak ada order di tahap berjalan.</div>'+kaki;
-  const mx=Math.max.apply(null,t.map(x=>x.jumlah))||1;
-  return '<div class="spc">'+t.map(x=>
-    '<div class="spcr"><span class="spnm">'+escS(x.tahap)+'</span>'
-    +'<span class="spba"><i style="width:'+Math.max(2,Math.round(x.jumlah/mx*100))+'%"></i></span>'
-    +'<span class="spvl"><b>'+x.jumlah+'</b>'+(x.nilai?' <span class="spdr">\u00b7 '+ag3Pendek(x.nilai)+'</span>':'')
-    +(x.macet?' <span class="sp-bad">\u26a0 '+x.macet+' macet</span>':'')+'</span></div>').join('')+'</div>'+kaki;
 }
 /* Baris chip penyaring brand. Dipakai di tab Sales Pipeline dan di Agenda
    Overview. Menyaring DI TEMPAT - tidak melompat ke tab lain, karena yang
