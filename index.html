@@ -348,18 +348,17 @@ table thead th{cursor:pointer;user-select:none}.sort-ind{opacity:.55;font-size:.
 
 /* tabel */
 .dtbb{overflow-x:auto;-webkit-overflow-scrolling:touch}
-/* Lima tempat bisa digeser mendatar tanpa tanda yang kelihatan di HP: baris
-   tab utama, tabel "Empat brand, rinci", linimasa (tabelnya min-width 700px
-   jadi hampir selalu lebih lebar dari layar), strip 7 hari .dgw, dan
-   .tablewrap di tab Laporan - yang terakhir menyembunyikan 672px dari 1005px
-   di layar 375px, dua pertiga tabelnya. Scrollbar "auto" tidak menolong di
-   HP: overlay scrollbar baru muncul saat digeser, jadi saat diam tetap buta.
-   Tanpa tanda,
-   isinya cuma terlihat terpotong di tengah - batang linimasa paling parah
-   karena terpotong di tengah bentuknya. Bayangan tepi ini muncul sendiri
-   selama masih ada yang tersembunyi dan hilang begitu digeser mentok, lewat
-   background-attachment local+scroll, tanpa JavaScript. Lapisan penutup
-   memakai --tepi supaya tiap tempat menyatu dengan latarnya sendiri. */
+/* Tiga tempat bisa digeser mendatar tanpa tanda yang kelihatan di HP: baris
+   tab utama, tabel "Empat brand, rinci", dan .tablewrap di tab Laporan - yang
+   terakhir menyembunyikan 672px dari 1005px di layar 375px, dua pertiga
+   tabelnya. (Dulu lima. Strip 7 hari .dgw dan linimasa ikut hilang bersama
+   tampilan yang dicabut 22 Des 2026; jangan cari aturannya lagi.) Scrollbar
+   "auto" tidak menolong di HP: overlay scrollbar baru muncul saat digeser,
+   jadi saat diam tetap buta. Tanpa tanda, isinya cuma terlihat terpotong di
+   tengah. Bayangan tepi ini muncul sendiri selama masih ada yang tersembunyi
+   dan hilang begitu digeser mentok, lewat background-attachment local+scroll,
+   tanpa JavaScript. Lapisan penutup memakai --tepi supaya tiap tempat menyatu
+   dengan latarnya sendiri. */
 .dtbb,.tabs,.tablewrap{
   --tepi:var(--white);          /* penutup: warna latar tempat ini */
   --tepi2:rgba(16,20,24,.20);   /* bayangannya; di latar gelap perlu lebih pekat */
