@@ -599,6 +599,12 @@ function renderTabs(){
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { active = b.dataset.tab; load(); });
 }
 
+/* Tombol Segarkan harus BENAR-BENAR segar. Server men-cache jawaban
+   getAgendaHub & getFinanceAll selama 5 menit; 'fresh=1' melewati cache itu.
+   Ini jalan keluar yang dijamin kalau angka terasa tertinggal -- tanpa ini,
+   menekan Segarkan bisa menyajikan muatan cache yang sama persis. */
+const FRESH = f => f ? '&fresh=1' : '';
+
 async function load(force){
   renderTabs();
   const tab = TABS.find(t => t.id===active);
@@ -606,7 +612,7 @@ async function load(force){
   tampilkanNotifBOD();
   try{
     if(tab.type==='agenda'){
-      if(force || !agendaData){ const r = await fetch(APPS_SCRIPT_URL+'?action=getAgendaHub'+PW()); agendaData = hubSiapkanBOD(await r.json()); }
+      if(force || !agendaData){ const r = await fetch(APPS_SCRIPT_URL+'?action=getAgendaHub'+PW()+FRESH(force)); agendaData = hubSiapkanBOD(await r.json()); }
       if(!agendaData.success) throw new Error(agendaData.error);
       $('#subInfo').textContent = 'Bulan ini: '+agendaData.bulanIni;
       renderAgenda();
@@ -616,12 +622,12 @@ async function load(force){
       $('#subInfo').textContent = inqData.detail.length+' inquiry';
       renderInquiry();
     } else if(tab.type==='finance'){
-      if(force || !finData){ const r = await fetch(APPS_SCRIPT_URL+'?action=getFinanceAll'+PW()); finData = await r.json(); }
+      if(force || !finData){ const r = await fetch(APPS_SCRIPT_URL+'?action=getFinanceAll'+PW()+FRESH(force)); finData = await r.json(); }
       if(!finData.success) throw new Error(finData.error);
       $('#subInfo').textContent = 'Tahun '+finData.year;
       renderFinance();
     } else if(tab.type==='agency'){
-      if(force || !finData){ const r = await fetch(APPS_SCRIPT_URL+'?action=getFinanceAll'+PW()); finData = await r.json(); }
+      if(force || !finData){ const r = await fetch(APPS_SCRIPT_URL+'?action=getFinanceAll'+PW()+FRESH(force)); finData = await r.json(); }
       if(!finData.success) throw new Error(finData.error);
       $('#subInfo').textContent = 'Penggunaan agency';
       renderAgency();
@@ -656,9 +662,9 @@ async function load(force){
       // saling menunggu. Yang terlama menentukan sekarang, bukan jumlahnya.
       {
         const tugas=[];
-        if(force || !agendaData) tugas.push(fetch(APPS_SCRIPT_URL+'?action=getAgendaHub'+PW())
+        if(force || !agendaData) tugas.push(fetch(APPS_SCRIPT_URL+'?action=getAgendaHub'+PW()+FRESH(force))
           .then(r=>r.json()).then(j=>{ agendaData = hubSiapkanBOD(j); }));
-        if(force || !finData) tugas.push(fetch(APPS_SCRIPT_URL+'?action=getFinanceAll'+PW())
+        if(force || !finData) tugas.push(fetch(APPS_SCRIPT_URL+'?action=getFinanceAll'+PW()+FRESH(force))
           .then(r=>r.json()).then(j=>{ finData = j; }));
         if(force || !inqData) tugas.push(fetch(APPS_SCRIPT_URL+'?action=getInquiryAll'+PW())
           .then(r=>r.json()).then(j=>{ inqData = j; }));
@@ -1972,12 +1978,12 @@ async function budgetDecision(brand, card, year, decision){
       type:'budgetDecision', password:BOD_PW, brand:brand, card:card, year:Number(year), decision:decision, note:note })});
     const j=await r.json();
     if(!j.success){ alert('Gagal: '+(j.error||'')); return; }
-    const d=await (await fetch(APPS_SCRIPT_URL+'?action=getFinanceAll'+PW())).json();
+    const d=await (await fetch(APPS_SCRIPT_URL+'?action=getFinanceAll'+PW()+'&fresh=1')).json();
     if(d.success) finData=d;
     // agendaData ikut dimuat ulang supaya angka di Agenda Overview tidak
     // tertinggal. Dulu baris ini juga me-reset dua variabel state view
     // Papan; keduanya ikut pergi bersama view itu waktu dipensiunkan.
-    try{ const a=await (await fetch(APPS_SCRIPT_URL+'?action=getAgendaHub'+PW())).json();
+    try{ const a=await (await fetch(APPS_SCRIPT_URL+'?action=getAgendaHub'+PW()+'&fresh=1')).json();
          if(a.success){ agendaData=hubSiapkanBOD(a); } }catch(_){}
     renderTabs(); tampilkanNotifBOD();
     // Tombolnya cuma ada di ringkas Agenda Overview, dan tab Finance sudah
