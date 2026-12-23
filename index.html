@@ -523,7 +523,11 @@ const BR = ['Revolt Industry','Radja Leather','Rove Gifts','Winddam ID'];
 let active = 'agenda';
 let agendaFilt = { brand:'(Semua)', bulan:'(Semua)', status:'(Semua)' };
 let agendaData = null;
-let inqFilt = { brand:'(Semua)', status:'(Semua)' };
+/* 187 inquiry x 13 kolom dirender sekaligus. Brand dan status saja tidak
+   cukup menyempitkannya, dan menggulir sepanjang itu bukan membaca.
+   `cari` mencari di customer/produk/PIC; `batas` memotong barisnya. */
+const INQ_AWAL = 40;
+let inqFilt = { brand:'(Semua)', status:'(Semua)', cari:'', batas:INQ_AWAL };
 let inqData = null;
 let finFilt = { brand:'(Semua)', from:'(Semua)', to:'(Semua)' };
 let finData = null;
@@ -1167,7 +1171,9 @@ const BP_PIC_WARNA=[['#dde9e4','#2f6b45'],['#f6e7cf','#7f5000'],['#dfe6f2','#2a4
 
 
 /* ══════════ CETAK LAPORAN (dokumen, bukan jiplakan layar) ══════════
-   Blok identik di nrn-inquiry-form & nrn-dashboard — ubah di dua-duanya.
+   Dulu kembar dengan nrn-inquiry-form. App itu sudah diarsipkan — halamannya
+   404 dan repo-nya read-only, jadi push ke sana pasti gagal. Ini satu-satunya
+   salinan sekarang; tidak ada yang perlu diikutkan kalau blok ini diubah.
    Poin penting: textarea TIDAK tercetak isinya oleh browser, jadi di sini
    diubah jadi teks biasa dulu. Warna kotak insight dipaksa ikut tercetak. */
 const LAP_PRINT_CSS = `
@@ -1306,8 +1312,9 @@ function openPrintWindow(html){
    jadi 3 kelompok: sudah jalan / perlu perhatian / butuh aksi.
    Semua angka dihitung dari data — deterministik, hasil sama untuk data sama.
    Read-only: TIDAK mengisi Analisa Kualitatif (itu tetap ditulis brand).
-   Blok ini identik di nrn-inquiry-form & nrn-dashboard — kalau diubah,
-   ubah di dua-duanya. */
+   Dulu kembar dengan nrn-inquiry-form. App itu sudah diarsipkan — halamannya
+   404 dan repo-nya read-only, jadi push ke sana pasti gagal. Ini satu-satunya
+   salinan sekarang; tidak ada yang perlu diikutkan kalau blok ini diubah. */
 const INS = { doneGood:80, doneLow:50,
               convLow:10, convGood:25, cancelHigh:40,
               quoStale:30, sampStale:45, overspend:110, underspend:50,
@@ -1485,7 +1492,8 @@ function buildInsight(D){
 // getSalesPipeline (null/ok:false kalau gagal dimuat → dinilai "belum bisa", bukan nol).
 // "Deal" = inquiry yang masuk bulan itu dan sekarang sudah sampai tahap D.sales.dealDari
 // (Rove: DP, Radja: PO) atau sesudahnya — sepadan dengan status Deal di inquiry lama.
-// Blok identik di nrn-dashboard & nrn-inquiry-form — ubah di dua-duanya.
+// Dulu kembar dengan nrn-inquiry-form. App itu sudah diarsipkan (Pages 404,
+// repo read-only), jadi ini satu-satunya salinan sekarang.
 function insSales(D, put, S, W, A){
   const b = D.sales, m = insEsc(D.month);
   if(!b || !b.ok){
@@ -1607,16 +1615,20 @@ function renderInquiry(){
   const brandOpts=['(Semua)'].concat(BR);
   const statusOpts=['(Semua)'].concat(['quotation','sampling','deal','cancel'].map(k=>INQ_LABEL[k]));
   const opt=(arr,sel)=>arr.map(v=>`<option ${v===sel?'selected':''}>${v}</option>`).join('');
+  const q = String(f.cari||'').trim().toLowerCase();
   const rows = D.filter(d=>
     (f.brand==='(Semua)'||d.brand===f.brand)&&
-    (f.status==='(Semua)'|| inqKey(f.status)===inqKey(d.status)));
+    (f.status==='(Semua)'|| inqKey(f.status)===inqKey(d.status))&&
+    (!q || [d.customer,d.product,d.salesPic,d.contactVia,d.brand]
+             .join(' ').toLowerCase().indexOf(q)>=0));
+  const tampil = rows.slice(0, f.batas);
   const webTag = d => d.source==='web' ? ` <span class="pill" style="background:#ede9fe;color:#5b21b6;font-size:9px" title="Dari website revolt-web${d.webStatus?' · status asli: '+d.webStatus:''}">🌐 web</span>` : '';
-  const tb = rows.length ? rows.map(d=>`
+  const tb = tampil.length ? tampil.map(d=>`
     <tr><td>${d.timestamp||'—'}</td><td><b>${d.brand}</b></td><td>${d.customer||'—'}${webTag(d)}</td><td>${d.product||'—'}</td>
     <td class="r num">${fmtRp(d.nominal)}</td><td>${d.contactVia||'—'}</td><td>${inqPill(d.status)}</td>
     <td>${d.tglQuotation||'—'}</td><td>${d.tglSampling||'—'}</td><td>${d.tglDeal||'—'}</td><td>${d.tglCancel||'—'}</td>
     <td class="muted">${d.alasanCancel||'—'}</td><td class="muted">${d.salesPic||'—'}</td></tr>`).join('')
-    : '<tr><td colspan="13" class="muted" style="text-align:center;padding:24px">Tidak ada data.</td></tr>';
+    : `<tr><td colspan="13" class="muted" style="text-align:center;padding:24px">${q||f.brand!=='(Semua)'||f.status!=='(Semua)' ? 'Tidak ada yang cocok dengan saringan ini.' : 'Tidak ada data.'}</td></tr>`;
   // ── Target vs Tercapai (per bulan terpilih) ──
   const tgMi = idMonthIdx(salesTgtMonth);
   const tgRows = BR.map(b=>{
@@ -1651,14 +1663,28 @@ function renderInquiry(){
     <div class="toolbar">
       <span class="lbl">Brand</span><select id="iBrand">${opt(brandOpts,f.brand)}</select>
       <span class="lbl">Status</span><select id="iStatus">${opt(statusOpts,f.status)}</select>
-      <span class="tag">${rows.length} / ${D.length} inquiry</span>
+      <input id="iCari" type="search" placeholder="Cari customer, produk, atau PIC…" autocomplete="off"
+             value="${escS(f.cari||'')}" style="min-height:34px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit;flex:1 1 190px;min-width:0;font-size:16px">
+      <span class="tag">${tampil.length} / ${rows.length} ditampilkan · ${D.length} inquiry</span>
     </div>
     <div class="tablewrap"><table>
       <thead><tr><th>Tanggal</th><th>Brand</th><th>Customer</th><th>Produk</th><th class="r">Est. Nominal</th><th>Via</th><th>Status</th><th>Tgl Quotation</th><th>Tgl Sampling</th><th>Tgl Deal</th><th>Tgl Cancel</th><th>Alasan Cancel</th><th>PIC</th></tr></thead>
       <tbody>${tb}</tbody></table></div>
+    ${rows.length>tampil.length ? `<div style="margin-top:10px;text-align:center"><button class="btn" id="iLagi" type="button">Tampilkan ${rows.length-tampil.length} lagi</button></div>` : ''}
     <div class="note" style="margin-top:10px;font-size:12px;color:var(--text3)">Tanggal tiap tahap diisi otomatis oleh sistem saat status pertama kali masuk tahap tersebut, lalu tidak berubah lagi (jejak timeline).</div>`;
-  $('#iBrand').onchange=e=>{f.brand=e.target.value;renderInquiry();};
-  $('#iStatus').onchange=e=>{f.status=e.target.value;renderInquiry();};
+  $('#iBrand').onchange=e=>{f.brand=e.target.value;f.batas=INQ_AWAL;renderInquiry();};
+  $('#iStatus').onchange=e=>{f.status=e.target.value;f.batas=INQ_AWAL;renderInquiry();};
+  if($('#iLagi')) $('#iLagi').onclick=()=>{f.batas+=60;renderInquiry();};
+  /* Seksi ini dirender ulang SELURUHNYA tiap ketikan, jadi kotak carinya
+     kehilangan fokus setiap satu huruf kalau tidak dikembalikan. Tanpa
+     pengembalian fokus+kursor ini, penyaringnya praktis tidak bisa dipakai. */
+  if($('#iCari')) $('#iCari').oninput=e=>{
+    const pos=e.target.selectionStart;
+    f.cari=e.target.value; f.batas=INQ_AWAL;
+    renderInquiry();
+    const el=$('#iCari');
+    if(el){ el.focus(); try{ el.setSelectionRange(pos,pos); }catch(_){} }
+  };
   if($('#tgMonth')) $('#tgMonth').onchange=e=>{salesTgtMonth=e.target.value;renderInquiry();};
 }
 
@@ -2228,7 +2254,9 @@ const lapAgLabel = statusLabel, lapAgPill = statusPill;
 const lapInqPill = inqPill,     lapInqKey = inqKey;
 
 /* ══════════ POTONGAN TAMPILAN LAPORAN (dipakai layar & PDF) ══════════
-   Blok identik di nrn-inquiry-form & nrn-dashboard — ubah di dua-duanya.
+   Dulu kembar dengan nrn-inquiry-form. App itu sudah diarsipkan — halamannya
+   404 dan repo-nya read-only, jadi push ke sana pasti gagal. Ini satu-satunya
+   salinan sekarang; tidak ada yang perlu diikutkan kalau blok ini diubah.
    Memakai alias lapAgLabel/lapAgPill/lapInqPill/lapInqKey karena nama asli
    fungsi pill berbeda di tiap app (statusPill = agenda di dashboard,
    tapi = inquiry di Brand Needs). */
@@ -3052,7 +3080,9 @@ function nrnSesi(){
    Delegasi global: klik <th> → urutkan baris <tbody>. Bekerja untuk SEMUA
    tabel data tanpa mengubah tiap fungsi render. Klik lagi = balik arah.
    Baris "Total"/pesan-kosong (punya colspan) tetap menempel di bawah.
-   Blok identik di nrn-dashboard & nrn-inquiry-form — ubah di dua-duanya. */
+   Dulu kembar dengan nrn-inquiry-form. App itu sudah diarsipkan — halamannya
+   404 dan repo-nya read-only, jadi push ke sana pasti gagal. Ini satu-satunya
+   salinan sekarang; tidak ada yang perlu diikutkan kalau blok ini diubah. */
 (function(){
   var MON={jan:1,feb:2,mar:3,apr:4,mei:5,may:5,jun:6,jul:7,agu:8,agt:8,aug:8,sep:9,okt:10,oct:10,nov:11,nop:11,des:12,dec:12};
   function txt(td){
