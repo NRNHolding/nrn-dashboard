@@ -632,24 +632,49 @@ async function load(force){
       const ym=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
       spTabBulan={ym};
       if(force) delete spCache[ym];
-      if(!spCache[ym]){
-        try{ spCache[ym]=await fetch(APPS_SCRIPT_URL+'?action=getSalesPipeline&month='+ym+PW()).then(r=>r.json()); }
-        catch(e){ spCache[ym]={success:false,error:'Gagal terhubung ke server.'}; }
-      }
-      // Kartu Revolt dibangun dari baris revolt-web di daftar inquiry, jadi tab ini
-      // ikut memerlukannya. Daftar yang sama dipakai Laporan, jadi membuka keduanya
-      // tetap satu panggilan.
-      if(force || !inqData){
-        try{ inqData = await fetch(APPS_SCRIPT_URL+'?action=getInquiryAll'+PW()).then(r=>r.json()); }
-        catch(e){ inqData = null; }
+      {
+        const tugas=[];
+        if(!spCache[ym]) tugas.push(
+          fetch(APPS_SCRIPT_URL+'?action=getSalesPipeline&month='+ym+PW()).then(r=>r.json())
+            .then(j=>{ spCache[ym]=j; })
+            .catch(()=>{ spCache[ym]={success:false,error:'Gagal terhubung ke server.'}; }));
+        // Kartu Revolt dibangun dari baris revolt-web di daftar inquiry, jadi
+        // tab ini ikut memerlukannya. Daftar yang sama dipakai Laporan, jadi
+        // membuka keduanya tetap satu panggilan.
+        if(force || !inqData) tugas.push(
+          fetch(APPS_SCRIPT_URL+'?action=getInquiryAll'+PW()).then(r=>r.json())
+            .then(j=>{ inqData = j; })
+            .catch(()=>{ inqData = null; }));
+        if(tugas.length) await Promise.all(tugas);
       }
       $('#subInfo').textContent='Sales Pipeline · '+ym;
       renderSales();
     } else if(tab.type==='laporan'){
       if(force) Object.keys(spCache).forEach(k=>delete spCache[k]);
-      if(force || !agendaData){ const r = await fetch(APPS_SCRIPT_URL+'?action=getAgendaHub'+PW()); agendaData = hubSiapkanBOD(await r.json()); }
-      if(force || !finData){ const r = await fetch(APPS_SCRIPT_URL+'?action=getFinanceAll'+PW()); finData = await r.json(); }
-      if(force || !inqData){ const r = await fetch(APPS_SCRIPT_URL+'?action=getInquiryAll'+PW()); inqData = await r.json(); }
+      // Ketiganya saling bebas, jadi ditunggu BERBARENGAN. Dulu berurutan:
+      // 8 + 10 + 3 detik menumpuk jadi ~21 detik untuk tiga data yang tidak
+      // saling menunggu. Yang terlama menentukan sekarang, bukan jumlahnya.
+      {
+        const tugas=[];
+        if(force || !agendaData) tugas.push(fetch(APPS_SCRIPT_URL+'?action=getAgendaHub'+PW())
+          .then(r=>r.json()).then(j=>{ agendaData = hubSiapkanBOD(j); }));
+        if(force || !finData) tugas.push(fetch(APPS_SCRIPT_URL+'?action=getFinanceAll'+PW())
+          .then(r=>r.json()).then(j=>{ finData = j; }));
+        if(force || !inqData) tugas.push(fetch(APPS_SCRIPT_URL+'?action=getInquiryAll'+PW())
+          .then(r=>r.json()).then(j=>{ inqData = j; }));
+        // Sekalian hangatkan ringkasan Sales untuk bulan yang SEDANG dipilih
+        // filter -- itu persis yang akan diminta fetchSalesBOD di dalam
+        // renderLaporan, satu await lagi sesudah blok ini. Kalau tahunnya
+        // ternyata lain (finData.year), fetchSalesBOD menariknya sendiri
+        // seperti sebelumnya, jadi tidak ada yang rusak kalau tebakan meleset.
+        const ymHangat = ((finData && finData.year) || new Date().getFullYear())
+          + '-' + String(MONTHS.indexOf(lapFilt.month)+1).padStart(2,'0');
+        if(!spCache[ymHangat]) tugas.push(
+          fetch(APPS_SCRIPT_URL+'?action=getSalesPipeline&month='+ymHangat+PW())
+            .then(r=>r.json()).then(j=>{ spCache[ymHangat]=j; })
+            .catch(()=>{ /* fetchSalesBOD yang akan melaporkan gagalnya */ }));
+        if(tugas.length) await Promise.all(tugas);
+      }
       $('#subInfo').textContent = 'Laporan bulanan';
       renderLaporan();
     } else {
@@ -2916,21 +2941,24 @@ async function gateLogin(){
   if(!pw){ err.textContent='Masukkan password.'; err.className='gateErr show'; return; }
   $('#gateBtn').disabled = true; $('#gateBtn').textContent='Memeriksa…';
   try{
-    const r = await fetch(APPS_SCRIPT_URL+'?action=getAgenda&password='+encodeURIComponent(pw));
+    // Dulu di sini ada panggilan ke getAgenda yang dipakai HANYA sebagai
+    // pemeriksa password, lalu muatannya dibuang karena cacat (endpoint warisan
+    // era Trello: membaca _Accomplishment_Data, mengembalikan `detail` tanpa
+    // `kartu`). Ongkosnya diukur 23 Des 2026: 8,1 detik dan 157 KB, terbuang
+    // seluruhnya -- dan load() langsung menyusulkan getAgendaHub sesudahnya,
+    // 8 detik lagi. Jadi layar pertama butuh ~16 detik untuk satu layar data.
+    //
+    // getAgendaHub sendiri sudah menolak password salah ("Password BOD salah",
+    // 1,7 detik), jadi ia bisa jadi gerbang DAN sumber data sekaligus. Hasilnya
+    // disimpan ke agendaData, sehingga load() melewati pengambilan ulang
+    // (syaratnya !agendaData). Satu panggilan, bukan dua.
+    const r = await fetch(APPS_SCRIPT_URL+'?action=getAgendaHub&password='+encodeURIComponent(pw));
     const d = await r.json();
     if(!d.success){ err.textContent = d.error || 'Password salah.'; err.className='gateErr show'; return; }
     BOD_PW = pw;
-    // JANGAN pakai muatan dari getAgenda. Endpoint itu warisan era Trello:
-    // ia membaca _Accomplishment_Data dan mengembalikan `detail` tanpa
-    // `kartu` sama sekali. Memakainya membuat agendaData terisi tapi cacat,
-    // sehingga load() melewati pengambilan ulang (syaratnya !agendaData) dan
-    // SEMUA yang membaca agendaData.kartu jadi nol — KPI atas, belanja per
-    // brand, kelengkapan data — sementara Timeline tetap terisi karena ia
-    // satu-satunya yang membaca `detail`.
-    // Dibiarkan null supaya load() menariknya lewat getAgendaHub, sumber
-    // agenda satu-satunya sekarang. getAgenda di atas tetap dipakai HANYA
-    // sebagai pemeriksa password, supaya jalur masuk tidak ikut berubah.
-    agendaData = null;
+    // Muatan getAgendaHub INILAH yang dipakai load(), jadi aman disimpan --
+    // berbeda dengan getAgenda dulu, yang wajib dibuang.
+    agendaData = hubSiapkanBOD(d);
     sessionStorage.setItem('nrn_bod_pw', pw);
     $('#gate').style.display='none';
     renderTabs(); load();
