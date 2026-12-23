@@ -451,6 +451,9 @@ table thead th{cursor:pointer;user-select:none}.sort-ind{opacity:.55;font-size:.
   .gatecard input{ font-size:16px; }
 }
 
+  /* Tautan Akun di header. Anchor memakai kelas tombol, jadi perlu
+     dinetralkan supaya tidak bergaris bawah dan tingginya sama. */
+  a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 @media (pointer: coarse) and (max-width:700px){
   /* 6 tab yang membungkus memakan 5 baris sebelum konten muncul.
      Dijadikan satu baris yang digeser mendatar. */
@@ -490,6 +493,7 @@ table thead th{cursor:pointer;user-select:none}.sort-ind{opacity:.55;font-size:.
       </div>
       <div class="spacer"></div>
       <span class="tag" id="subInfo" style="color:rgba(255,255,255,.5)"></span>
+      <a class="btn" id="lnkAkun" href="../nrn-hub/akun.html" hidden>Akun</a>
       <button class="btn btn-gold" id="refreshBtn">↻ Refresh</button>
     </div>
     <div class="tabs" id="tabs"></div>
@@ -3007,6 +3011,9 @@ function nrnSesi(){
   // BOD mentah, yang kini pasti ditolak server. Token sesi tetap terbawa
   // lewat localStorage, jadi muat ulang tab tidak meminta login lagi.
   const saved = (s && s.peran === 'BOD') ? s.t : null;
+  // Tautan Akun cuma berarti buat yang masuk lewat hub: halamannya butuh
+  // sesi itu untuk tahu baris Akses mana yang miliknya.
+  if(s){ const la = $('#lnkAkun'); if(la) la.hidden = false; }
   if(saved){
     $('#gate').classList.add('otomatis');
     $('#gatePw').value = saved;
