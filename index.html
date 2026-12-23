@@ -892,6 +892,25 @@ function dbJenisHtml(){
 }
 /* Enam bulan terakhir. Bulan kartu dipakai apa adanya — itu yang dipakai
    papan, jadi angkanya tidak bisa beda dari yang dilihat tim brand. */
+/* Sumbu bulan HARUS menerus: bulan kosong tetap dapat kolomnya sendiri.
+
+   Dulu baris terakhir fungsi ini `.slice(-6)` -- enam bulan TERISI terakhir.
+   Dua akibatnya, keduanya ketahuan 23 Des 2026:
+
+   1. Bulan tanpa kartu lenyap tanpa jejak, jadi Des 2026 berdiri tepat di
+      sebelah Feb 2027 seolah berurutan. Sumbunya berbohong soal jarak waktu.
+   2. Lebih parah: satu kartu kosong di Feb 2027 (budget 0, aktual 0) memakan
+      slot keenam dan mendorong Juli 2026 keluar -- padahal SELURUH belanja
+      perusahaan (13,58 jt, empat kartu) ada di Juli. Hasilnya grafik ini
+      menampilkan aktual nol di semua batang sementara KPI tepat di atasnya
+      menyebut 13,6 jt terpakai. Grafik yang membantah angkanya sendiri.
+
+   Sekarang rentangnya dipatok dari bulan BERUANG pertama sampai terakhir
+   (budget atau aktual > 0), lalu tiap bulan di antaranya diisi -- yang kosong
+   dapat kolom kosong, bukan dilewati. Kartu tanpa uang di ujung rentang tidak
+   lagi menggeser bulan yang punya isi. */
+const DB_TREN_MAX = 12;
+const DB_KEY_KINI = (function(){ const d=new Date(); return d.getFullYear()*12+d.getMonth(); })();   /* pagar lebar; 12 kolom masih muat di 375px */
 function dbTren(){
   const M=(typeof MONTHS!=='undefined'&&MONTHS)||['Januari','Februari','Maret','April','Mei',
     'Juni','Juli','Agustus','September','Oktober','November','Desember'];
@@ -903,7 +922,16 @@ function dbTren(){
     if(!m[key]) m[key]={key:key,bl:DB_BL3[i],th:th,bud:0,akt:0};
     m[key].bud+=Number(k.budget)||0; m[key].akt+=Number(k.aktual)||0;
   });
-  return Object.keys(m).map(k=>m[k]).sort((a,b)=>a.key-b.key).slice(-6);
+  const beruang=Object.keys(m).map(Number).filter(k=>m[k].bud>0||m[k].akt>0).sort((a,b)=>a-b);
+  if(!beruang.length) return [];
+  let awal=beruang[0]; const akhir=beruang[beruang.length-1];
+  if(akhir-awal+1>DB_TREN_MAX) awal=akhir-DB_TREN_MAX+1;
+  const out=[];
+  for(let key=awal;key<=akhir;key++){
+    /* key = tahun*12 + indeks bulan, jadi bulan kosong bisa dibangun dari key */
+    out.push(m[key]||{key:key,bl:DB_BL3[key%12],th:Math.floor(key/12),bud:0,akt:0});
+  }
+  return out;
 }
 function dbTrenHtml(){
   const t=dbTren();
@@ -911,7 +939,10 @@ function dbTrenHtml(){
   const mx=Math.max.apply(null,t.map(x=>Math.max(x.bud,x.akt)))||1;
   return '<div class="dktu"><div class="dtren"><div class="dtkisi">'
     +t.map((x,i)=>{
-      const lewat=x.akt>x.bud&&x.bud>0, kini=i===t.length-1;
+      /* "kini" menandai bulan BERJALAN. Dulu kolom terakhir selalu ditebalkan,
+         padahal sejak rentangnya berhenti di bulan beruang terakhir, kolom
+         terakhir belum tentu bulan ini. */
+      const lewat=x.akt>x.bud&&x.bud>0, kini=x.key===DB_KEY_KINI;
       return '<div class="dtkol'+(kini?' kini':'')+'" data-dtip="<b>'+x.bl+' '+x.th+'</b><br>'
         +'budget '+fmtRp(x.bud)+'<br>aktual '+fmtRp(x.akt)+'<br>'
         +(x.bud?(lewat?('lewat '+fmtRp(x.akt-x.bud)):('sisa '+fmtRp(x.bud-x.akt)))
