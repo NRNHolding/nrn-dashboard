@@ -493,6 +493,10 @@ table thead th{cursor:pointer;user-select:none}.sort-ind{opacity:.55;font-size:.
   #versiCat h3{margin:16px 0 4px;font-size:13px;color:var(--muted,#6b675e);font-weight:700}
   #versiCat ul{margin:4px 0 0;padding-left:18px;line-height:1.55}
   #versiBar .lnk,.lnk{border:0;background:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
+  /* Baris versi di akhir halaman. Mengalir, bukan dipatok di pojok: app ini
+     punya toast di bawah-tengah, dan baris yang dipatok akan menimpanya. */
+  #sVersi{margin:30px 16px 20px;text-align:center;font-size:12px;line-height:1.6;
+    color:var(--muted,#8a867c);opacity:.9}
   </style>
 </head>
 <body>
@@ -3223,7 +3227,7 @@ function nrnSesi(){
    index.html berubah -- itu yang menjaga cap, versi.txt, dan catatan.txt
    tetap sama. */
 (function () {
-  const VERSI = "20261224-163748";
+  const VERSI = "20261224-170300";
   let _vBaru = "", _vUnduh = 0, _vGagal = "", _vInfo = "", _vCat = null;
 
   const vQ = (s) => document.querySelector(s);
@@ -3241,8 +3245,16 @@ function nrnSesi(){
     _vBaru = (VERSI !== "-" && /^\d{8}-\d{6}$/.test(t) && t > VERSI) ? t : "";
   }
 
-  // Baris "Versi ... . Periksa pembaruan". App ini belum punya tempatnya, jadi
-  // diam saja -- tinggal sediakan elemen ber-id sVersi kalau nanti mau dipasang.
+  // App ini tidak punya panel Pengaturan seperti nrn-sales, jadi barisnya
+  // dibuatkan sendiri di akhir halaman. Ditempel ke <body>, bukan ke wadah isi,
+  // supaya tidak ikut terhapus waktu app menggambar ulang isinya.
+  function versiPasangBaris() {
+    if (document.getElementById("sVersi")) return;
+    const p = document.createElement("p");
+    p.id = "sVersi";
+    document.body.appendChild(p);
+  }
+
   function versiBaris() {
     const el = vQ("#sVersi"); if (!el) return;
     el.innerHTML = "Versi " + vEsc(versiTeks(VERSI)) +
@@ -3346,6 +3358,7 @@ function nrnSesi(){
     d.showModal();
   }
 
+  versiPasangBaris(); versiBaris();
   versiCek();
   document.addEventListener("visibilitychange", () => { if (!document.hidden) versiCek(); });
 })();

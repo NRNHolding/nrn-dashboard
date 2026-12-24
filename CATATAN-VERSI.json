@@ -1,5 +1,11 @@
 [
   {
+    "v": "20261224-170300",
+    "isi": [
+      "Di bawah halaman ada baris versi, lengkap dengan tombol untuk memeriksa pembaruan sendiri."
+    ]
+  },
+  {
     "v": "20261224-163748",
     "isi": [
       "Dashboard BOD sekarang memberitahu kalau ada versi baru, lengkap dengan daftar perubahannya."
